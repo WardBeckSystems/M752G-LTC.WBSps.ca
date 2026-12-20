@@ -28,32 +28,32 @@ export const RATES = [
 export type Rate = (typeof RATES)[number];
 
 /** Gives a number as two digits. Why: each field of a label has two digits. */
-const p2 = (n: number) => String(n).padStart(2, '0');
+const twoDigits = (value: number) => String(value).padStart(2, '0');
 
 /**
- * Gives the mark before the frames: ';' for drop frame, '.' at 100 fps, else ':'.
+ * Gives the mark before the frames: ';' for drop frame, '.' at 100 frames per second, else ':'.
  *
- * Why: at 100 fps the frames are hundredths (user, 2026-12-06: "the : at the end should be a . … .frames").
+ * Why: at 100 frames per second the frames are hundredths (user, 2026-12-06: "the : at the end should be a . … .frames").
  */
-export const sepOf = (fps: number, drop: boolean): string => (drop ? ';' : fps >= 100 ? '.' : ':');
-/** Gives "HH:MM:SS:FF" of a reader with the correct mark before the frames. Why: M752R shows the label that it read. */
-export const tcText = (tc: string, fps: number, drop: boolean): string => tc.replace(/[:;.](\d+)$/, `${sepOf(fps, drop)}$1`);
+export const separatorOf = (fps: number, drop: boolean): string => (drop ? ';' : fps >= 100 ? '.' : ':');
+/** Gives `HH:MM:SS:FF` of a reader with the correct mark before the frames. Why: M752R shows the label that it read. */
+export const tcText = (tc: string, fps: number, drop: boolean): string => tc.replace(/[:;.](\d+)$/, `${separatorOf(fps, drop)}$1`);
 
 /**
- * Gives the label of the instant `daySec` seconds after midnight (the ltc::label of the Tap).
+ * Gives the label of the instant `daySeconds` seconds after midnight (the ltc::label of the Tap).
  *
  * Why: the screens show the label of each frame, from the clock of this computer.
  */
-export function label(r: Rate, daySec: number): string {
-  const fps = Math.ceil(r.num / r.den);
-  let n = Math.floor((daySec * r.num) / r.den);
-  if (r.drop) {
-    const d = fps / 15, per10 = fps * 600 - 9 * d, per1 = fps * 60 - d;
-    const tens = Math.floor(n / per10), rem = n % per10;
-    n += 9 * d * tens + (rem < d ? 0 : d * Math.floor((rem - d) / per1));
+export function label(rate: Rate, daySeconds: number): string {
+  const fps = Math.ceil(rate.num / rate.den);
+  let frameCount = Math.floor((daySeconds * rate.num) / rate.den);
+  if (rate.drop) {
+    const droppedPerMinute = fps / 15, framesPerTenMinutes = fps * 600 - 9 * droppedPerMinute, framesPerMinute = fps * 60 - droppedPerMinute;
+    const tens = Math.floor(frameCount / framesPerTenMinutes), remainder = frameCount % framesPerTenMinutes;
+    frameCount += 9 * droppedPerMinute * tens + (remainder < droppedPerMinute ? 0 : droppedPerMinute * Math.floor((remainder - droppedPerMinute) / framesPerMinute));
   }
-  const s = Math.floor(n / fps);
-  return `${p2(Math.floor(s / 3600) % 24)}:${p2(Math.floor(s / 60) % 60)}:${p2(s % 60)}${sepOf(r.num / r.den, r.drop)}${p2(n % fps)}`;
+  const seconds = Math.floor(frameCount / fps);
+  return `${twoDigits(Math.floor(seconds / 3600) % 24)}:${twoDigits(Math.floor(seconds / 60) % 60)}:${twoDigits(seconds % 60)}${separatorOf(rate.num / rate.den, rate.drop)}${twoDigits(frameCount % fps)}`;
 }
 
 /**
@@ -61,17 +61,17 @@ export function label(r: Rate, daySec: number): string {
  *
  * Why: M752R and the SKOTEL count on from a label that they read or that the user set.
  */
-export function daySecOf(r: Rate, tc: string): number {
-  const [h = 0, m = 0, s = 0, f = 0] = tc.split(/[:;.]/).map(Number);
-  const fps = Math.ceil(r.num / r.den), mins = h * 60 + m;
-  let n = (h * 3600 + m * 60 + s) * fps + f;
-  if (r.drop) n -= (fps / 15) * (mins - Math.floor(mins / 10));
-  return (n * r.den) / r.num;
+export function daySecOf(rate: Rate, tc: string): number {
+  const [hours = 0, minutes = 0, seconds = 0, frames = 0] = tc.split(/[:;.]/).map(Number);
+  const fps = Math.ceil(rate.num / rate.den), totalMinutes = hours * 60 + minutes;
+  let frameCount = (hours * 3600 + minutes * 60 + seconds) * fps + frames;
+  if (rate.drop) frameCount -= (fps / 15) * (totalMinutes - Math.floor(totalMinutes / 10));
+  return (frameCount * rate.den) / rate.num;
 }
 
 /** Gives an offset as text: "+05:30", "-03:30", "±00:00" (the offset_text of the Tap). Why: the OFFSET list shows it. */
-export function offsetText(s: number): string {
-  if (!s) return '±00:00';
-  const m = Math.abs(s) / 60;
-  return `${s < 0 ? '-' : '+'}${p2(Math.floor(m / 60))}:${p2(m % 60)}`;
+export function offsetText(seconds: number): string {
+  if (!seconds) return '±00:00';
+  const minutes = Math.abs(seconds) / 60;
+  return `${seconds < 0 ? '-' : '+'}${twoDigits(Math.floor(minutes / 60))}:${twoDigits(minutes % 60)}`;
 }
