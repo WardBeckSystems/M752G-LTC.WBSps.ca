@@ -26,7 +26,7 @@ use std::time::Duration;
 use wbs_mxl::{engine, MxlFlow};
 use wbs_rackio::lock;
 
-use crate::{now_sample, SAMPLE_RATE, SR};
+use crate::{now_sample, SAMPLE_RATE, SAMPLES_PER_SECOND};
 
 /// The flow id and its label. Why: the router, the pickers and the transmitter find it by them.
 pub const FLOW: &str = "wbs-ltc-subcarrier";
@@ -113,7 +113,7 @@ pub fn start() {
 fn run() {
     let mut flow: Option<Arc<MxlFlow>> = None;
     let mut cursor = now_sample();
-    let mut block = vec![0f32; (SR / 10) as usize];
+    let mut block = vec![0f32; (SAMPLES_PER_SECOND / 10) as usize];
     loop {
         std::thread::sleep(Duration::from_millis(5));
         let current = *lock(state());
@@ -128,7 +128,7 @@ fn run() {
             };
             if current.on {
                 let media_engine = engine();
-                let made = Arc::new(MxlFlow::new(&media_engine.shm_base_dir(), &media_engine.domain_id(), FLOW, LABEL, SAMPLE_RATE, 1, SR as usize * 2, 256, "generator"));
+                let made = Arc::new(MxlFlow::new(&media_engine.shm_base_dir(), &media_engine.domain_id(), FLOW, LABEL, SAMPLE_RATE, 1, SAMPLES_PER_SECOND as usize * 2, 256, "generator"));
                 made.ensure_open();
                 wbs_mxl::register_flow(made.clone());
                 flow = Some(made);
@@ -148,8 +148,8 @@ fn run() {
             continue;
         }
         // After a stall of more than a second, go to now: the phase stays right, as it comes from the sample number.
-        if now - cursor > SR {
-            cursor = now - SR / 100;
+        if now - cursor > SAMPLES_PER_SECOND {
+            cursor = now - SAMPLES_PER_SECOND / 100;
         }
         let count = ((now - cursor) as usize).min(block.len());
         fill(cursor, SAMPLE_RATE, amplitude_of(current.level_dbfs), &mut block[..count]);
@@ -248,7 +248,7 @@ mod tests {
     fn the_tone_is_the_subcarrier_divided_by_one_thousand() {
         assert!((FREQUENCY_HZ - 3_579_545.454_545 / 1000.0).abs() < 1e-6, "{FREQUENCY_HZ}");
         // About 2026-12-19 on the TAI clock, in samples: the phase arithmetic must hold at today's numbers.
-        let first_sample = 1_798_000_000u64 * SR;
+        let first_sample = 1_798_000_000u64 * SAMPLES_PER_SECOND;
         let samples = ten_seconds_in_buffers(first_sample);
         let crossings = rising_crossings(&samples, SAMPLE_RATE);
         let span = crossings.last().unwrap() - crossings.first().unwrap();
@@ -263,7 +263,7 @@ mod tests {
     /// step between two samples is bigger than the sine's steepest step.
     #[test]
     fn the_phase_is_continuous_across_buffers() {
-        let first_sample = 1_798_000_000u64 * SR + 12_345;
+        let first_sample = 1_798_000_000u64 * SAMPLES_PER_SECOND + 12_345;
         let in_buffers = ten_seconds_in_buffers(first_sample);
         let mut in_one = vec![0f32; in_buffers.len()];
         fill(first_sample, SAMPLE_RATE, amplitude_of(DEFAULT_LEVEL_DBFS), &mut in_one);

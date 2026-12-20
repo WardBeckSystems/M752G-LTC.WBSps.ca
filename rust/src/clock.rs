@@ -1,7 +1,9 @@
 // Copyright (c) 2016 Tony Kuzub, contributor and maintainer (i@like.audio). Licensed under the Apache License, Version 2.0 (http://www.apache.org/licenses/LICENSE-2.0). Ward-Beck Systems is a trademark (Ward-Beck.com - Ward-Beck.ca).
-//! The clocks of the computer: the offset of the local zone and the NTP state, read on a side thread.
+//! The clocks of the computer: the offset of the local zone and the NTP (Network Time Protocol) state, read on a side
+//! thread.
 //!
-//! Why a separate file: the reads of the system clocks are one job, apart from the API (lib.rs) and the writer
+//! Why a separate file: the reads of the system clocks are one job, apart from the API (Application Programming
+//! Interface, lib.rs) and the writer
 //! (writer.rs). lib.rs calls `local_offset` (in `clocks`) and starts `watch_clocks` (in `start`).
 
 use std::sync::atomic::Ordering;
@@ -9,32 +11,32 @@ use std::time::Duration;
 
 use crate::clocks;
 
-/// Gives the offset of the local zone now, in seconds east of UTC (daylight saving included).
+/// Gives the offset of the local zone now, in seconds east of UTC (Coordinated Universal Time) (daylight saving included).
 ///
-/// Why: the COMPUTER generators show the local wall time. Unix and Windows only; another OS gives 0.
+/// Why: the COMPUTER generators show the local wall time. Unix and Windows only; another operating system gives 0.
 pub(crate) fn local_offset() -> i64 {
     #[cfg(unix)]
     // SAFETY: localtime_r writes only into `tm`.
     unsafe {
-        let t = libc::time(std::ptr::null_mut());
+        let now_seconds = libc::time(std::ptr::null_mut());
         let mut tm: libc::tm = std::mem::zeroed();
-        if libc::localtime_r(&t, &mut tm).is_null() {
+        if libc::localtime_r(&now_seconds, &mut tm).is_null() {
             return 0;
         }
         #[allow(clippy::unnecessary_cast)] // c_long is i32 on some targets.
         return tm.tm_gmtoff as i64;
     }
     #[cfg(windows)]
-    // SAFETY: gmtime_s / mktime read `t` and write only into `tm`.
+    // SAFETY: gmtime_s / mktime read `now_seconds` and write only into `tm`.
     unsafe {
-        let t = libc::time(std::ptr::null_mut());
+        let now_seconds = libc::time(std::ptr::null_mut());
         // Read the UTC fields back as local time. The difference is the offset of the zone (mktime adds daylight saving).
         let mut tm: libc::tm = std::mem::zeroed();
-        if libc::gmtime_s(&mut tm, &t) == 0 {
+        if libc::gmtime_s(&mut tm, &now_seconds) == 0 {
             tm.tm_isdst = -1;
             let back = _mktime64(&mut tm);
             if back != -1 {
-                return (t - back) as i64;
+                return (now_seconds - back) as i64;
             }
         }
     }
@@ -49,23 +51,23 @@ fn ntp_synchronized() -> bool {
     std::process::Command::new("timedatectl")
         .args(["show", "-p", "NTPSynchronized", "--value"])
         .output()
-        .map(|o| String::from_utf8_lossy(&o.stdout).trim() == "yes")
+        .map(|output| String::from_utf8_lossy(&output.stdout).trim() == "yes")
         .unwrap_or(false)
 }
 
-/// Runs the side thread: it reads the zone offset each 1 s, and the NTP state and /dev/pps0 each 10 s.
+/// Runs the side thread: it reads the zone offset each second, and the NTP state and /dev/pps0 each 10 seconds.
 ///
-/// Why: the writing loop must not block on I/O. This thread gives it the values through atomics.
+/// Why: the writing loop must not block on input or output. This thread gives it the values through atomics.
 pub(crate) fn watch_clocks() {
-    let c = clocks();
-    let mut n = 0u64;
+    let shared = clocks();
+    let mut second_count = 0u64;
     loop {
-        c.local.store(local_offset(), Ordering::Relaxed);
-        if n.is_multiple_of(10) {
-            c.ntp.store(ntp_synchronized(), Ordering::Relaxed);
-            c.pps.store(std::path::Path::new("/dev/pps0").exists(), Ordering::Relaxed);
+        shared.local.store(local_offset(), Ordering::Relaxed);
+        if second_count.is_multiple_of(10) {
+            shared.ntp.store(ntp_synchronized(), Ordering::Relaxed);
+            shared.pps.store(std::path::Path::new("/dev/pps0").exists(), Ordering::Relaxed);
         }
-        n += 1;
+        second_count += 1;
         std::thread::sleep(Duration::from_secs(1));
     }
 }

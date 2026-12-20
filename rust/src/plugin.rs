@@ -103,7 +103,7 @@ pub fn params() -> Vec<wbs_plugin::params::Param> {
     const A: &str = "/api/ltc";
     let mut v = Vec::new();
     for (i, r) in wbs_generators::ltc::RATES.iter().enumerate() {
-        let refs: Vec<&str> = crate::REFS.iter().copied().chain((i == crate::TAI_RATE).then_some("tai")).collect();
+        let refs: Vec<&str> = crate::REFERENCES.iter().copied().chain((i == crate::TAI_RATE).then_some("tai")).collect();
         for (j, rf) in refs.into_iter().enumerate() {
             let key = r.key;
             v.push(Param::boolean(M, format!("ltc/{}/{rf}/active", key.to_lowercase()), format!("{} · START", crate::label(r, rf)))

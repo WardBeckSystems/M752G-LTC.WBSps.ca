@@ -28,7 +28,7 @@ use std::time::Duration;
 use wbs_generators::ltc::{Ltc, UserBits, DAY_S, RATES};
 use wbs_mxl::{engine, MxlFlow};
 
-use crate::{SAMPLE_RATE, SR};
+use crate::{SAMPLE_RATE, SAMPLES_PER_SECOND};
 
 /// The number of TCG-80s. Why: two in the rack, as in the user's photo.
 pub const N: usize = 2;
@@ -81,7 +81,7 @@ fn civil(z: i64) -> (u32, u32, u32) {
 /// Gives the sample of the day of the counter at TAI sample `k`. When it runs: from + (k − at). When held: the held
 /// frame again and again. Why: the writer and the status both need it.
 fn day_at(s: &St, k: u64, flen: u64) -> u64 {
-    let day = DAY_S * SR;
+    let day = DAY_S * SAMPLES_PER_SECOND;
     let e = k.saturating_sub(s.at);
     if s.run { (s.from + e) % day } else { (s.from - s.from % flen.max(1)) + e % flen.max(1) }
 }
@@ -110,7 +110,7 @@ pub fn post(u: usize, d: &Map<String, Value>) -> Result<(), String> {
     }
     if let Some(v) = d.get("from_s") {
         let f = v.as_f64().ok_or("from_s: seconds after midnight")?;
-        s.from = ((f.rem_euclid(DAY_S as f64)) * SR as f64) as u64;
+        s.from = ((f.rem_euclid(DAY_S as f64)) * SAMPLES_PER_SECOND as f64) as u64;
         s.at = crate::now_sample();
     }
     Ok(())
@@ -120,7 +120,7 @@ pub fn post(u: usize, d: &Map<String, Value>) -> Result<(), String> {
 pub fn status(u: usize) -> Value {
     let s = st(u).lock().unwrap_or_else(|e| e.into_inner()).clone();
     let r = RATES[rate_i(&s.mode)];
-    let flen = SR * r.den / r.num;
+    let flen = SAMPLES_PER_SECOND * r.den / r.num;
     let tc = Ltc::new(r, SAMPLE_RATE).label_at(day_at(&s, crate::now_sample(), flen)).to_string();
     json!({"flow_id": FLOWS[u], "label": LABELS[u], "active": s.power, "run": s.run, "mode": s.mode, "show": s.show, "user": user_bits(&s).hex(), "tc": tc})
 }
@@ -153,14 +153,14 @@ fn run(u: usize) {
     let mut flow: Option<Arc<MxlFlow>> = None;
     let mut gens: Vec<Ltc> = RATES.iter().map(|r| Ltc::new(*r, SAMPLE_RATE)).collect();
     let mut cursor = crate::now_sample();
-    let mut buf = vec![0.0f64; (SR / 10) as usize];
+    let mut buf = vec![0.0f64; (SAMPLES_PER_SECOND / 10) as usize];
     loop {
         std::thread::sleep(Duration::from_millis(5));
         let s = st(u).lock().unwrap_or_else(|e| e.into_inner()).clone();
         if s.power != flow.is_some() {
             if s.power {
                 let e = engine();
-                let f = Arc::new(MxlFlow::new(&e.shm_base_dir(), &e.domain_id(), flow_id, label, SAMPLE_RATE, 1, SR as usize * 2, 256, "generator"));
+                let f = Arc::new(MxlFlow::new(&e.shm_base_dir(), &e.domain_id(), flow_id, label, SAMPLE_RATE, 1, SAMPLES_PER_SECOND as usize * 2, 256, "generator"));
                 f.ensure_open();
                 wbs_mxl::register_flow(f.clone());
                 flow = Some(f);
@@ -175,14 +175,14 @@ fn run(u: usize) {
         let now = crate::now_sample();
         let Some(f) = flow.as_ref() else { cursor = now; continue };
         if now <= cursor { continue; }
-        if now - cursor > SR { cursor = now - SR / 100; }
+        if now - cursor > SAMPLES_PER_SECOND { cursor = now - SAMPLES_PER_SECOND / 100; }
         let i = rate_i(&s.mode);
         let r = RATES[i];
-        let flen = SR * r.den / r.num;
+        let flen = SAMPLES_PER_SECOND * r.den / r.num;
         gens[i].set_user(user_bits(&s));
         let mut k = cursor;
         while k < now {
-            let n = ((now - k).min(SR / 10)) as usize;
+            let n = ((now - k).min(SAMPLES_PER_SECOND / 10)) as usize;
             // Held: max. one frame at a time, so that each chunk starts again on the held frame.
             let n = if s.run { n } else { n.min((flen - (k.saturating_sub(s.at)) % flen.max(1)) as usize).max(1) };
             let out = &mut buf[..n];
@@ -200,11 +200,11 @@ mod tests {
     use super::*;
     #[test]
     fn runs_and_holds() {
-        let s = St { power: true, run: true, mode: "line".into(), show: "time".into(), zone_min: 0, from: 3600 * SR, at: 1000 };
-        assert_eq!(day_at(&s, 1000 + SR, 1600), 3601 * SR, "a second on");
+        let s = St { power: true, run: true, mode: "line".into(), show: "time".into(), zone_min: 0, from: 3600 * SAMPLES_PER_SECOND, at: 1000 };
+        assert_eq!(day_at(&s, 1000 + SAMPLES_PER_SECOND, 1600), 3601 * SAMPLES_PER_SECOND, "a second on");
         let h = St { run: false, ..s };
-        assert_eq!(day_at(&h, 1000 + SR, 1600), 3600 * SR, "held: the same frame (a whole number of frames later)");
-        assert_eq!(day_at(&h, 1000 + SR + 5, 1600), 3600 * SR + 5);
+        assert_eq!(day_at(&h, 1000 + SAMPLES_PER_SECOND, 1600), 3600 * SAMPLES_PER_SECOND, "held: the same frame (a whole number of frames later)");
+        assert_eq!(day_at(&h, 1000 + SAMPLES_PER_SECOND + 5, 1600), 3600 * SAMPLES_PER_SECOND + 5);
     }
     #[test]
     fn civil_dates() {

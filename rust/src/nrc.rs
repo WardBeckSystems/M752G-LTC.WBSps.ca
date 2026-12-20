@@ -22,7 +22,7 @@ use wbs_generators::nrc::{fill, part, to_mark, Part};
 use wbs_mxl::{engine, MxlFlow};
 use wbs_rackio::lock;
 
-use crate::{clocks, now_sample, SAMPLE_RATE, SR};
+use crate::{clocks, now_sample, SAMPLE_RATE, SAMPLES_PER_SECOND};
 use wbs_mxl::TAI_OFFSET_SEC;
 
 /// The flow id and its label. Why: the router, the pickers and the transmitter find it by them.
@@ -49,7 +49,7 @@ fn path() -> std::path::PathBuf {
 
 /// Gives TAI sample `k` as seconds of the local day of this computer. Why: the mark is the local top of the hour.
 fn local_secs(k: u64) -> f64 {
-    let utc = k as f64 / SR as f64 - TAI_OFFSET_SEC;
+    let utc = k as f64 / SAMPLES_PER_SECOND as f64 - TAI_OFFSET_SEC;
     (utc + clocks().local.load(Ordering::Relaxed) as f64).rem_euclid(86_400.0)
 }
 
@@ -63,7 +63,7 @@ pub fn start() {
 fn run() {
     let mut flow: Option<Arc<MxlFlow>> = None;
     let mut cursor = now_sample();
-    let mut buf = vec![0f32; (SR / 10) as usize];
+    let mut buf = vec![0f32; (SAMPLES_PER_SECOND / 10) as usize];
     loop {
         std::thread::sleep(Duration::from_millis(5));
         let s = *lock(st());
@@ -78,7 +78,7 @@ fn run() {
             };
             if s.on {
                 let e = engine();
-                let f = Arc::new(MxlFlow::new(&e.shm_base_dir(), &e.domain_id(), FLOW, LABEL, SAMPLE_RATE, 1, SR as usize * 2, 256, "generator"));
+                let f = Arc::new(MxlFlow::new(&e.shm_base_dir(), &e.domain_id(), FLOW, LABEL, SAMPLE_RATE, 1, SAMPLES_PER_SECOND as usize * 2, 256, "generator"));
                 f.ensure_open();
                 wbs_mxl::register_flow(f.clone());
                 flow = Some(f);
@@ -95,7 +95,7 @@ fn run() {
         let now = now_sample();
         let Some(f) = flow.as_ref() else { cursor = now; continue };
         if now <= cursor { continue; }
-        if now - cursor > SR { cursor = now - SR / 100; }
+        if now - cursor > SAMPLES_PER_SECOND { cursor = now - SAMPLES_PER_SECOND / 100; }
         let n = ((now - cursor) as usize).min(buf.len());
         fill(local_secs(cursor), SAMPLE_RATE, s.minute, &mut buf[..n]);
         wbs_mxl::write_planar_at(f, cursor, &[buf[..n].iter().map(|v| f64::from(*v)).collect()]);

@@ -41,7 +41,7 @@ use wbs_generators::ltc::{Decoder, Ltc, UserBits, RATES};
 use wbs_mxl::{engine, MxlFlow};
 use wbs_rackio::{lock, Reader};
 
-use crate::{day_sample, now_sample, SAMPLE_RATE, SR};
+use crate::{day_sample, now_sample, SAMPLE_RATE, SAMPLES_PER_SECOND};
 
 /// The drives, and the return lines of each. Why: the CDD-5400 has DRIVE 1 and DRIVE 2, sixteen FAILURE lamps each.
 pub const DRIVES: usize = 2;
@@ -196,7 +196,7 @@ fn write_loop() {
     let mut gens: Vec<Ltc> = (0..DRIVES).map(|d| { let mut g = Ltc::new(RATES[ri], SAMPLE_RATE); g.set_user(signature(d)); g }).collect();
     let mut flows: Vec<Option<Arc<MxlFlow>>> = vec![None, None];
     let mut cursor = now_sample();
-    let mut buf = vec![0.0f64; (SR / 10) as usize];
+    let mut buf = vec![0.0f64; (SAMPLES_PER_SECOND / 10) as usize];
     loop {
         std::thread::sleep(Duration::from_millis(5));
         for d in 0..DRIVES {
@@ -213,7 +213,7 @@ fn write_loop() {
             };
             if on {
                 let e = engine();
-                let f = Arc::new(MxlFlow::new(&e.shm_base_dir(), &e.domain_id(), &id, &format!("LTC DRIVE {}", d + 1), SAMPLE_RATE, 1, SR as usize * 2, 256, "generator"));
+                let f = Arc::new(MxlFlow::new(&e.shm_base_dir(), &e.domain_id(), &id, &format!("LTC DRIVE {}", d + 1), SAMPLE_RATE, 1, SAMPLES_PER_SECOND as usize * 2, 256, "generator"));
                 f.ensure_open();
                 wbs_mxl::register_flow(f.clone());
                 flows[d] = Some(f);
@@ -228,7 +228,7 @@ fn write_loop() {
         }
         let now = now_sample();
         if now <= cursor { continue; }
-        if now - cursor > SR { cursor = now - SR / 100; }
+        if now - cursor > SAMPLES_PER_SECOND { cursor = now - SAMPLES_PER_SECOND / 100; }
         let n = ((now - cursor) as usize).min(buf.len());
         for (g, f) in gens.iter_mut().zip(&flows) {
             let Some(f) = f else { continue };
@@ -317,8 +317,8 @@ fn read_loop() {
                                         if let Some(w) = words.into_iter().last() {
                                             // The word ended (fed − at) samples before now: the drive was then at that instant's label.
                                             let ago = o.fed.saturating_sub(w.at) as f64 / o.sr;
-                                            let k = now_sample().saturating_sub((ago * SR as f64) as u64);
-                                            let drive_s = day_sample(k, 0) as f64 / SR as f64 - 1.0 / nom;
+                                            let k = now_sample().saturating_sub((ago * SAMPLES_PER_SECOND as f64) as u64);
+                                            let drive_s = day_sample(k, 0) as f64 / SAMPLES_PER_SECOND as f64 - 1.0 / nom;
                                             let got = secs_of(w.tc.h, w.tc.m, w.tc.s, w.tc.f, nom);
                                             word = Some((w.user.clone(), fold(drive_s - got), w.tc.to_string(), got));
                                         }
@@ -461,7 +461,7 @@ mod tests {
         let mut g = Ltc::new(r, SAMPLE_RATE);
         g.set_user(signature(1));
         let mut out = vec![0.0f64; SAMPLE_RATE as usize];
-        g.fill(3600 * SR, &mut out);
+        g.fill(3600 * SAMPLES_PER_SECOND, &mut out);
         let mut dec = Decoder::new(SAMPLE_RATE);
         let words = dec.push(&out.iter().map(|v| *v as f32).collect::<Vec<_>>());
         assert!(words.len() > 20, "{} words", words.len());
