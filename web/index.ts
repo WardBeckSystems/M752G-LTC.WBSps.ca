@@ -27,8 +27,9 @@
  *
  *   M752D          Rack 2: the clock distribution driver, DRIVE 1 and DRIVE 2 (LEITCH theme: CDD-5400; CDD.ts).
  *
- *   SKOTEL         Between 60 and 100 fps (user, 2026-12-08), the SKOTEL TCG-80: four banks of red digits, thumbwheels to
- *                  set the start, SET TIME, RUN / HOLD (SKOTEL.ts). Two of them side by side (2026-12-18).
+ *   SKOTEL         After 25 fps, the 4th and 5th modules: under the desk clock of LEITCH CLOCKS above (user, 2026-12-19:
+ *                  "the Skotel should be below the desk clock"; was between 60 and 100 fps), the SKOTEL TCG-80: four banks
+ *                  of red digits, thumbwheels to set the start, SET TIME, RUN / HOLD (SKOTEL.ts). Two side by side.
  *
  * The Tap makes the timecode (LTC.WBSps.ca/rust, wbs_generators::ltc). The screen of a running generator counts from
  * the clock of this computer, with the rules of the Tap. Without the Tap, the RUN keys are dim.
@@ -197,7 +198,7 @@ export class LtcView {
   private render(): void {
     this.stamp = -1;
     // Only the modules that changed are drawn again (src/modules/rack-patch.ts).
-    patchRack(this.el, `<div class="wbs-bay ltc-bay">${mxlHtml()}${RATES.map((r) => (r.key === '100' ? skotelHtml() : '') + moduleHtml(r)).join('')}${tcrHtml()}${cddRackHtml()}${nrcHtml()}</div>`);
+    patchRack(this.el, `<div class="wbs-bay ltc-bay">${mxlHtml()}${RATES.map((r) => (r.key === '29df' ? skotelHtml() : '') + moduleHtml(r)).join('')}${tcrHtml()}${cddRackHtml()}${nrcHtml()}</div>`);
     // Draw the frames of each TCG now, dark, so that no screen waits for its first frame.
     for (const r of RATES) this.el.querySelectorAll(`[data-ltc-big="${r.key}"] [data-ltc-div]`).forEach((el) => showFrame(el, r, '', 'green'));
     this.paint();
