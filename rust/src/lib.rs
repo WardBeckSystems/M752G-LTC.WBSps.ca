@@ -27,6 +27,9 @@
 //! - store.rs: the settings in ltc.json.
 //! - reader.rs: M752R, the two LTC readers.
 //! - nrc.rs: M752S, the NRC time signal as an MXL flow (wbs_generators::nrc).
+//! - subcarrier.rs: SC ÷1000, the NTSC (National Television System Committee) colour subcarrier ÷ 1000 as a
+//!   3579.545 Hz sine flow, for a module to multiply back up (user, 2026-12-19: "and this should be outputted so it
+//!   can be multiplied").
 //! - cdd.rs: M752D, the clock distribution driver: two LTC drives, sixteen return lines each, judged (CDD-5400).
 //! - skotel.rs: the SKOTEL TCG-80 generator.
 //! - plugin.rs: the plugin that connects the crate to the Tap host.
@@ -36,6 +39,7 @@
 //! POST /api/ltc   {"key": "29df", "offset_s": 19800}  (the OFFSET generator of that rate)
 //!                 {"key": "29df", "ref": "utc", "active": true}  (start or stop one generator)
 //!                 {"reader": {"source": "<flow id>", "channel": 0}}  (M752R, the reader: reader.rs)
+//!                 {"subcarrier": {"on": true, "level_dbfs": -18}}  (SC ÷1000: subcarrier.rs)
 
 mod cdd;
 mod nrc;
@@ -44,6 +48,7 @@ mod plugin;
 mod reader;
 mod skotel;
 mod store;
+mod subcarrier;
 mod writer;
 pub use plugin::plug;
 
@@ -195,6 +200,7 @@ pub fn start() {
     reader::start();
     cdd::start();
     nrc::start();
+    subcarrier::start();
 }
 
 /// Gives the devices of the LTC rack (GET /api/plugins): each generator (seven rates × UTC / COMPUTER / OFFSET, then
@@ -226,6 +232,7 @@ pub fn devices() -> Vec<wbs_plugin::Device> {
     v.extend((0..reader::N).map(reader::device));
     v.extend(cdd::devices());
     v.push(nrc::device());
+    v.push(subcarrier::device());
     v
 }
 
@@ -278,6 +285,7 @@ pub fn status() -> Value {
         "skotel2": skotel::status(1),
         "cdd": cdd::status(),
         "nrc": nrc::status(),
+        "subcarrier": subcarrier::status(),
     })
 }
 
@@ -300,6 +308,10 @@ pub const ALWAYS_FLOW: &str = "wbs-ltc-100-utc";
 pub fn post(d: &Map<String, Value>) -> Result<Value, String> {
     if let Some(k) = d.get("nrc") {
         nrc::post(k.as_object().ok_or("nrc: {on, minute}")?)?;
+        return Ok(status());
+    }
+    if let Some(change) = d.get("subcarrier") {
+        subcarrier::post(change.as_object().ok_or("subcarrier: {on, level_dbfs}")?)?;
         return Ok(status());
     }
     if let Some(k) = d.get("cdd") {
@@ -382,12 +394,13 @@ mod devices {
             want.extend(super::REFS.iter().map(|rf| format!("ltc-{}-{rf}", r.key)));
         }
         want.push(format!("ltc-{}-tai", super::RATES[super::TAI_RATE].key));
-        want.extend(["ltc-skotel".to_string(), "ltc-skotel-2".into(), "tc-r1".into(), "tc-r2".into(), "cdd-1".into(), "cdd-2".into(), "ltc-nrc".into()]);
+        want.extend(["ltc-skotel".to_string(), "ltc-skotel-2".into(), "tc-r1".into(), "tc-r2".into(), "cdd-1".into(), "cdd-2".into(), "ltc-nrc".into(), "ltc-subcarrier".into()]);
         assert_eq!(d.iter().map(|x| x.id.clone()).collect::<Vec<_>>(), want);
         assert_eq!(d[0].kind, "timecode-generator");
-        assert_eq!(d[d.len() - 4].kind, "timecode-reader");
-        assert_eq!(d[d.len() - 2].kind, "timecode-distribution");
-        assert_eq!(d.last().unwrap().kind, "time-signal");
+        assert_eq!(d[d.len() - 5].kind, "timecode-reader");
+        assert_eq!(d[d.len() - 3].kind, "timecode-distribution");
+        assert_eq!(d[d.len() - 2].kind, "time-signal");
+        assert_eq!(d.last().unwrap().kind, "reference-tone");
         assert_eq!(d[super::ALWAYS].writes, [super::ALWAYS_FLOW]);
     }
 }

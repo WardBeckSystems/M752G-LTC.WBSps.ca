@@ -158,6 +158,8 @@ export class LtcView {
       if (s) void ltc.setOffset(s.dataset.ltcOffset!, +s.value);
       const rx = (e.target as HTMLElement).closest<HTMLSelectElement>('select[data-ltc-rx]');
       if (rx) void ltc.setReader(rx.value, +(rx.dataset.ltcRx || 0));
+      const level = (e.target as HTMLElement).closest<HTMLSelectElement>('select[data-ltc-subcarrier-level]');
+      if (level) void ltc.setSubcarrier({ level_dbfs: +level.value });
     });
     wireSkotel(this.el, () => this.render());
     wireCdd(this.el, () => this.render());
@@ -167,6 +169,8 @@ export class LtcView {
     this.el.addEventListener('click', (e) => {
       const pop = (e.target as HTMLElement).closest<HTMLButtonElement>('button[data-tcr-pop]');
       if (pop) { popOutTcr(pop.dataset.tcrPop === 'tcrc'); return; }
+      const subcarrierKey = (e.target as HTMLElement).closest<HTMLButtonElement>('button[data-ltc-subcarrier]');
+      if (subcarrierKey) { if (!subcarrierKey.disabled) void ltc.setSubcarrier({ on: !ltc.state?.subcarrier?.on }); return; }
       const ls = (e.target as HTMLElement).closest<HTMLButtonElement>('button[data-ltc-listen]');
       if (ls) { this.listen(ls.dataset.ltcListen!); return; }
       const b = (e.target as HTMLElement).closest<HTMLButtonElement>('button[data-ltc-start]');

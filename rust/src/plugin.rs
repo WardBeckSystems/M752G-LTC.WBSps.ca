@@ -67,6 +67,9 @@ fn hop(flow: &str) -> Option<wbs_plugin::path::Hop> {
     if !flow.starts_with("wbs-ltc-") {
         return None;
     }
+    if flow == crate::subcarrier::FLOW {
+        return Some(crate::subcarrier::hop());
+    }
     let st = crate::status();
     for r in st["rates"].as_array()? {
         for g in r["gens"].as_array()? {
@@ -107,6 +110,10 @@ pub fn params() -> Vec<wbs_plugin::params::Param> {
                 .read(A, format!("/rates/{i}/gens/{j}/active")).write(A, format!(r#"{{"key": "{key}", "ref": "{rf}", "active": $v}}"#)));
         }
     }
+    // SC ÷1000 (subcarrier.rs): ON and its LEVEL, as the other outputs are reached (IS-07, IS-12, the API card, LOGIC).
+    let (lowest, highest) = crate::subcarrier::LEVEL_RANGE_DBFS;
+    v.push(Param::boolean(M, "ltc/subcarrier/on", "LTC SC ÷1000 · ON").read(A, "/subcarrier/on").write(A, r#"{"subcarrier": {"on": $v}}"#));
+    v.push(Param::number(M, "ltc/subcarrier/level", "LTC SC ÷1000 · LEVEL", lowest, highest, "dB", 0.5).read(A, "/subcarrier/level_dbfs").write(A, r#"{"subcarrier": {"level_dbfs": $v}}"#));
     v
 }
 
@@ -133,6 +140,28 @@ mod tests {
         crate::clocks().offset[i].store(was, Ordering::Relaxed);
         // the UTC generator of the rate does not follow the offset
         assert!(!super::hop(&crate::flow_id(&wbs_generators::ltc::RATES[i], "utc")).unwrap().steps[0].contains("offset"));
+    }
+
+    /// The path of SC ÷1000 (the NTSC (National Television System Committee) colour subcarrier ÷ 1000) says how it is
+    /// made, and follows its LEVEL. (The level is put back after: subcarrier.json is written as `post` writes it.)
+    #[test]
+    fn the_subcarrier_path_follows_its_level() {
+        use serde_json::json;
+        let words = || super::hop(crate::subcarrier::FLOW).unwrap().steps.join(" | ");
+        let was = crate::status()["subcarrier"].clone();
+        let level = |level: f64| {
+            let mut change = serde_json::Map::new();
+            change.insert("level_dbfs".into(), json!(level));
+            crate::subcarrier::post(&change).unwrap();
+        };
+        level(-24.0);
+        let quieter = words();
+        assert!(quieter.contains("Generated: NTSC colour subcarrier 3.579545 MHz ÷ 1000 = 3.579545 kHz sine"), "{quieter}");
+        assert!(quieter.contains("-24 dBFS"), "{quieter}");
+        level(-18.0);
+        assert!(words().contains("-18 dBFS") && !words().contains("-24 dBFS"), "{}", words());
+        level(was["level_dbfs"].as_f64().unwrap());
+        assert_eq!(crate::status()["subcarrier"]["on"], was["on"]);
     }
 
     #[test]
@@ -184,6 +213,7 @@ mod shape_tests {
         assert_eq!(of(crate::ALWAYS_FLOW), Some(("LTC", "M752G", t)));
         assert_eq!(of(crate::skotel::FLOWS[1]), Some(("LTC", "M752G", t)));
         assert_eq!(of(crate::nrc::FLOW), Some(("NRC", "M752S", t)));
+        assert_eq!(of(crate::subcarrier::FLOW), Some(("LTC", "M752G", t)));
         assert_eq!(of(&crate::cdd::drive_flow(0)), Some(("CDD", "M752D", t)));
     }
 }

@@ -70,7 +70,13 @@ export interface LtcState {
   skotel?: { flow_id: string; label: string; active: boolean; run: boolean; mode: string; show?: string; user?: string; tc: string };
   /** The second SKOTEL TCG-80 (user, 2026-12-18). */
   skotel2?: { flow_id: string; label: string; active: boolean; run: boolean; mode: string; show?: string; user?: string; tc: string };
+  /** SC ÷1000: the NTSC (National Television System Committee) colour subcarrier ÷ 1000, a 3579.545 Hz sine flow (rust/src/subcarrier.rs). */
+  subcarrier?: SubcarrierState;
 }
+/** SC ÷1000 in GET /api/ltc. Why: its key and its LEVEL pick on the M752G MXL clock module show it. */
+export interface SubcarrierState { flow_id: string; label: string; on: boolean; level_dbfs: number; frequency_hz: number; levels: number[] }
+/** The shape of SC ÷1000 for the poll: what changes the HTML. */
+const subcarrierShape = (state: LtcState | null) => JSON.stringify(state?.subcarrier ? [state.subcarrier.on, state.subcarrier.level_dbfs] : null);
 
 /** The three references of each rate, in the order of the modules. Why: the face draws one generator for each. */
 export const REFS: Ref[] = ['utc', 'computer', 'offset'];
@@ -106,9 +112,9 @@ class Ltc {
     this.busy = true;
     try {
       const d = (await (await fetch(`${DAEMON}/api/ltc`, { cache: 'no-store' })).json()) as LtcState;
-      const shape = JSON.stringify([d.offsets?.length, d.rates?.map((r) => [r.offset_s, r.gens.map((g) => g.active)]), d.ntp, this.online, d.reader?.source, d.reader?.label, d.reader2?.source, d.reader2?.label, cddShape(d), nrcShape(d)]);
+      const shape = JSON.stringify([d.offsets?.length, d.rates?.map((r) => [r.offset_s, r.gens.map((g) => g.active)]), d.ntp, this.online, d.reader?.source, d.reader?.label, d.reader2?.source, d.reader2?.label, cddShape(d), nrcShape(d), subcarrierShape(d)]);
       this.stamp++;
-      const was = this.state ? JSON.stringify([this.state.offsets?.length, this.state.rates?.map((r) => [r.offset_s, r.gens.map((g) => g.active)]), this.state.ntp, true, this.state.reader?.source, this.state.reader?.label, this.state.reader2?.source, this.state.reader2?.label, cddShape(this.state), nrcShape(this.state)]) : '';
+      const was = this.state ? JSON.stringify([this.state.offsets?.length, this.state.rates?.map((r) => [r.offset_s, r.gens.map((g) => g.active)]), this.state.ntp, true, this.state.reader?.source, this.state.reader?.label, this.state.reader2?.source, this.state.reader2?.label, cddShape(this.state), nrcShape(this.state), subcarrierShape(this.state)]) : '';
       this.state = d;
       this.online = true;
       if (shape !== was) this.emit();
@@ -158,6 +164,22 @@ class Ltc {
     try {
       const d = await (await fetch(`${DAEMON}/api/ltc`, { method: 'POST', body: JSON.stringify({ [i ? 'reader2' : 'reader']: { source, channel: 0 } }) })).json();
       if (d?.rates) this.state = d;
+    } catch { /* The next poll gives the state. */ }
+    this.emit();
+  }
+
+  /**
+   * Sets SC ÷1000: ON and / or its LEVEL in dBFS (decibels relative to full scale).
+   *
+   * Why: its key and its LEVEL pick call it (user, 2026-12-19: "and this should be outputted so it can be multiplied").
+   * The key changes at once; the reply of the Tap then gives the true state.
+   */
+  async setSubcarrier(change: { on?: boolean; level_dbfs?: number }): Promise<void> {
+    if (this.state?.subcarrier) Object.assign(this.state.subcarrier, change);
+    this.emit();
+    try {
+      const reply = await (await fetch(`${DAEMON}/api/ltc`, { method: 'POST', body: JSON.stringify({ subcarrier: change }) })).json();
+      if (reply?.rates) this.state = reply;
     } catch { /* The next poll gives the state. */ }
     this.emit();
   }
