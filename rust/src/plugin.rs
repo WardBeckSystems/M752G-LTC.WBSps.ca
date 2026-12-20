@@ -110,6 +110,28 @@ pub fn params() -> Vec<wbs_plugin::params::Param> {
 /// Tests of the parameters.
 #[cfg(test)]
 mod tests {
+    /// The path of an OFFSET generator follows its offset: a new pick from the red list shows in it, and the old one
+    /// leaves it. (No ltc.json is written: the offset is set on the clocks as `post` sets it, without `save`.)
+    #[test]
+    fn the_path_follows_its_source() {
+        use std::sync::atomic::Ordering;
+        let i = wbs_generators::ltc::RATES.iter().position(|r| r.key == "25").unwrap();
+        let flow = crate::flow_id(&wbs_generators::ltc::RATES[i], "offset");
+        let words = || super::hop(&flow).unwrap().steps.join(" | ");
+        let was = crate::clocks().offset[i].load(Ordering::Relaxed);
+        crate::clocks().offset[i].store(19_800, Ordering::Relaxed);
+        let india = words();
+        assert!(india.contains("UTC offset +05:30"), "{india}");
+        crate::clocks().offset[i].store(-12_600, Ordering::Relaxed);
+        let newfoundland = words();
+        assert!(newfoundland.contains("UTC offset -03:30") && !newfoundland.contains("+05:30"), "{newfoundland}");
+        crate::clocks().offset[i].store(0, Ordering::Relaxed);
+        assert!(words().contains("UTC offset ±00:00"), "{}", words());
+        crate::clocks().offset[i].store(was, Ordering::Relaxed);
+        // the UTC generator of the rate does not follow the offset
+        assert!(!super::hop(&crate::flow_id(&wbs_generators::ltc::RATES[i], "utc")).unwrap().steps[0].contains("offset"));
+    }
+
     #[test]
     fn every_parameter_reads_a_value_and_its_body_parses() {
         let st = crate::status();
