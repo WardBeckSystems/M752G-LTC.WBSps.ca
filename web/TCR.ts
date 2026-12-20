@@ -1,24 +1,25 @@
 /*! Copyright (c) 2016 Tony Kuzub, contributor and maintainer (i@like.audio). Licensed under the Apache License, Version 2.0 (http://www.apache.org/licenses/LICENSE-2.0). Ward-Beck Systems is a trademark (Ward-Beck.com - Ward-Beck.ca). */
 /**
- * M752R (TC-R), the timecode reader: any flow in, the timecode and the bits of each word out.
+ * M752R (TC-R, the TCR (Timecode Reader)), the timecode reader: any flow in, the LTC (Linear Timecode) and the bits
+ * of each word out.
  *
  * Why: the user asked for it (user, 2026-12-06: "a time code reader and decoder … an audio receiver that has a list
  * of started LTC and a few audio inputs … listen to LTC and decode and decipher the bits that make it work").
- * Why a separate file: TC-R is one module, apart from the TCG modules (index.ts). index.ts calls `tcrHtml`,
- * `paintTcr`, `runTcr` and `tcrExtra`.
+ * Why a separate file: TC-R is one module, apart from the TCG (Timecode Generator) modules (index.ts). index.ts calls
+ * `tcrHtml`, `paintTcr`, `runTcr` and `tcrExtra`.
  *
  *   RECEIVER   A red pick: the started LTC generators first, then each other flow.
- *   timecode   What it reads, on green dot matrix. Lamps: LOCK (a word in the last ¼ s), DF, CF (colour frame),
- *              PAR (an even number of zeros).
- *   RATE       The rate that the labels and the drop flag tell. USER: the eight user-bit groups (hex).
+ *   timecode   What it reads, on green dot matrix. Lamps: LOCK (a word in the last ¼ second), `DF` (drop frame), `CF`
+ *              (colour frame), `PAR` (parity: an even number of zeros).
+ *   RATE       The rate that the labels and the drop flag tell. USER: the eight user-bit groups (hexadecimal).
  *   RECEIVER 2 A second receiver, its timecode and LOCK lamp (user, 2026-12-10: "a second receiver and an offset
  *              calculated"), and OFFSET: B − A in frames above milliseconds (the compare of the Tap: reader.rs).
- *   TCRC       The compare in its own window: both timecodes, the difference between them as a number, their levels
- *              (/tcrc).
+ *   TCRC       The TCRC (Timecode Reader Compare) in its own window: both timecodes, the difference between them as a
+ *              number, their levels (/tcrc).
  *   POP OUT    The reader alone in its own window, one big dot-matrix screen that scales (/tcr, tcr-page.ts).
  *   AUDIO      What it hears (user, 2026-12-06: "an audio vu meter as well displaying the raw audio data pcm"): the
- *              level, an RMS bar and a peak tick on −60 … 0 dBFS, above a scope of the last 480 samples (10 ms at
- *              48 kHz: the biphase square wave). Only on its circuit board: hold TC-R (the model number) to open it (user, 2026-12-06: "this is not really needed … if the user touches the TCR and
+ *              level, an RMS (Root Mean Square) bar and a peak tick on −60 … 0 decibels relative to full scale, above
+ *              a scope of the last 480 samples (10 milliseconds at 48 kilohertz: the biphase square wave). Only on its circuit board: hold TC-R (the model number) to open it (user, 2026-12-06: "this is not really needed … if the user touches the TCR and
  *              goes deep into the circuit weeds").
  *   BITS       The 80 bits of the last word, five rows of 16, bit 0 top left: lit = 1. The sync word (the last row)
  *              is amber.
@@ -30,58 +31,58 @@ import type { Extra } from '../../src/modules/board-parts';
 import { setDotName } from '../../src/views/xtm/lib/dot-name';
 import { ltc, tcText, tcSplitHtml, paintTcSplit, RATES, label, daySecOf, readerOf, compareText, type Rate } from './ltc';
 
-/** Escapes text for HTML. Why: flow labels go into innerHTML. */
-const esc = (v: unknown) => String(v ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]!));
+/** Escapes text for HTML (HyperText Markup Language). Why: flow labels go into innerHTML. */
+const escapeHtml = (value: unknown) => String(value ?? '').replace(/[&<>"]/g, (character) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[character]!));
 
 /**
- * Gives the RECEIVER pick of receiver `i`: the started LTC first, then the other flows.
+ * Gives the RECEIVER pick of receiver `readerIndex`: the started LTC first, then the other flows.
  *
- * Why: the user picks what TC-R reads. It is exported, because the CPU card of the M4000 picks its two receivers from
+ * Why: the user picks what TC-R reads. It is exported, because the CPU (Central Processing Unit) card of the M4000 picks its two receivers from
  * the same list.
  */
-export function pick(i = 0): string {
-  const r = readerOf(ltc.state, i), cur = r?.source ?? '';
-  const started = new Set(ltc.state?.rates.flatMap((x) => x.gens.filter((g) => g.active).map((g) => g.flow_id)) ?? []);
-  for (const k of [ltc.state?.skotel, ltc.state?.skotel2]) if (k?.active) started.add(k.flow_id); // Each SKOTEL TCG-80, while its POWER is on.
+export function pick(readerIndex = 0): string {
+  const reader = readerOf(ltc.state, readerIndex), current = reader?.source ?? '';
+  const started = new Set(ltc.state?.rates.flatMap((rate) => rate.gens.filter((generator) => generator.active).map((generator) => generator.flow_id)) ?? []);
+  for (const unit of [ltc.state?.skotel, ltc.state?.skotel2]) if (unit?.active) started.add(unit.flow_id); // Each SKOTEL TCG-80, while its POWER is on.
   const flows = racks.flows;
   // The LTC of any other module (wbs-ltc-…, not one of these generators: UDT-A / UDT-B of the UP/DOWN TIMER …)
   // while its flow is there (user, 2026-12-12: "the UDT should output itself like the other tcg").
-  const mine = new Set(ltc.state?.rates.flatMap((x) => x.gens.map((g) => g.flow_id)) ?? []);
-  for (const k of [ltc.state?.skotel, ltc.state?.skotel2]) if (k) mine.add(k.flow_id);
-  for (const f of flows) if (f.id.startsWith('wbs-ltc-') && !mine.has(f.id)) started.add(f.id);
-  const opt = (id: string, label: string) => `<option value="${esc(id)}"${id === cur ? ' selected' : ''}>${esc(label)}</option>`;
-  const ltcs = flows.filter((f) => started.has(f.id)).map((f) => opt(f.id, f.label)).join('');
-  const rest = flows.filter((f) => !f.id.startsWith('wbs-ltc-')).map((f) => opt(f.id, `${f.label} (${f.channels})`)).join('');
-  const lost = cur && !flows.some((f) => f.id === cur) ? opt(cur, r?.label || cur) : '';
+  const mine = new Set(ltc.state?.rates.flatMap((rate) => rate.gens.map((generator) => generator.flow_id)) ?? []);
+  for (const unit of [ltc.state?.skotel, ltc.state?.skotel2]) if (unit) mine.add(unit.flow_id);
+  for (const flow of flows) if (flow.id.startsWith('wbs-ltc-') && !mine.has(flow.id)) started.add(flow.id);
+  const option = (id: string, label: string) => `<option value="${escapeHtml(id)}"${id === current ? ' selected' : ''}>${escapeHtml(label)}</option>`;
+  const ltcs = flows.filter((flow) => started.has(flow.id)).map((flow) => option(flow.id, flow.label)).join('');
+  const rest = flows.filter((flow) => !flow.id.startsWith('wbs-ltc-')).map((flow) => option(flow.id, `${flow.label} (${flow.channels})`)).join('');
+  const lost = current && !flows.some((flow) => flow.id === current) ? option(current, reader?.label || current) : '';
   // A Tap from before TC-R answers /api/ltc without a reader. It cannot receive (install the new Tap).
-  const old = ltc.online && !r;
+  const old = ltc.online && !reader;
   const off = !ltc.online ? ' disabled title="Start the Ward-Beck Audio Tap: it reads the timecode"' : old ? ' disabled title="This Ward-Beck Audio Tap has no M752R: install the new one (linux/install.sh)"' : '';
-  return `<select class="ltc-rx" data-ltc-rx="${i}" aria-label="M752R receiver ${i + 1}"${off}>
+  return `<select class="ltc-rx" data-ltc-rx="${readerIndex}" aria-label="M752R receiver ${readerIndex + 1}"${off}>
     ${!ltc.online || old ? `<option value="">${!ltc.online ? 'no TAP' : 'UPDATE TAP'}</option>` : ''}${lost}${ltcs ? `<optgroup label="LTC (started)">${ltcs}</optgroup>` : ''}${rest ? `<optgroup label="AUDIO">${rest}</optgroup>` : ''}</select>`;
 }
 
-/** Gives one lamp with its legend. Why: TC-R has the lamps LOCK, DF, CF, PAR and LOCK 2. */
+/** Gives one lamp with its legend. Why: TC-R has the lamps LOCK, `DF`, `CF`, `PAR` and LOCK 2. */
 const lamp = (key: string, name: string, title: string) =>
   `<span class="tcr-lamp"><i class="ir-led ir-led-green" data-tcr-lamp="${key}" title="${title}"></i><b>${name}</b></span>`;
 
 /**
- * Gives the path of bit `i` in the bit grid (five rows of 16 dots).
+ * Gives the path of bit `bitIndex` in the bit grid (five rows of 16 dots).
  *
  * Why: the grid is four paths (off, lit, the sync row off and lit). A word changes four attributes, not 80 dots
  * (user, 2026-12-06: "this is an illustration … display less").
  */
-const dot = (i: number) => { const x = 4 + (i % 16) * 7, y = 4 + Math.floor(i / 16) * 7; return `M${x - 2.3} ${y}a2.3 2.3 0 1 0 4.6 0a2.3 2.3 0 1 0 -4.6 0`; };
+const dot = (bitIndex: number) => { const horizontal = 4 + (bitIndex % 16) * 7, vertical = 4 + Math.floor(bitIndex / 16) * 7; return `M${horizontal - 2.3} ${vertical}a2.3 2.3 0 1 0 4.6 0a2.3 2.3 0 1 0 -4.6 0`; };
 /** Gives the empty bit grid. Why: `paintBits` fills its four paths. */
 function bitsSvg(): string {
-  return `<svg class="tcr-bits" viewBox="0 0 113 36" role="img" aria-label="the 80 bits of the word read">${['off', 'on', 'sync', 'sync on'].map((c) => `<path class="${c}" d=""/>`).join('')}</svg>`;
+  return `<svg class="tcr-bits" viewBox="0 0 113 36" role="img" aria-label="the 80 bits of the word read">${['off', 'on', 'sync', 'sync on'].map((pathClass) => `<path class="${pathClass}" d=""/>`).join('')}</svg>`;
 }
 /** Draws the 80 bits of a word into the grid, when they changed. Why: BITS shows the last word read. */
 function paintBits(svg: Element | null, bits: string): void {
   if (!svg || (svg as SVGElement).dataset.bits === bits) return;
   (svg as SVGElement).dataset.bits = bits;
-  const d = ['', '', '', ''];
-  for (let i = 0; i < 80; i++) d[(i >= 64 ? 2 : 0) + (bits[i] === '1' ? 1 : 0)] += dot(i);
-  svg.querySelectorAll('path').forEach((p, k) => p.setAttribute('d', d[k]!));
+  const paths = ['', '', '', ''];
+  for (let bitIndex = 0; bitIndex < 80; bitIndex++) paths[(bitIndex >= 64 ? 2 : 0) + (bits[bitIndex] === '1' ? 1 : 0)] += dot(bitIndex);
+  svg.querySelectorAll('path').forEach((path, pathIndex) => path.setAttribute('d', paths[pathIndex]!));
 }
 
 /**
@@ -92,7 +93,7 @@ function paintBits(svg: Element | null, bits: string): void {
  * prediction sets a new anchor. The illustrations (the bits, the scope) change one time each second: ten words of
  * the same are good.
  */
-const anchors: ({ rate: Rate; sec: number; at: number } | null)[] = [null, null];
+const anchors: ({ rate: Rate; seconds: number; at: number } | null)[] = [null, null];
 /** The raw audio on the circuit board of TC-R (hold the model number): what receiver 1 hears. */
 export const tcrExtra = (): Extra => ({
   parts: () => ({ circuit: `<div class="tcr-mod tcr-weeds"><div class="ir-deep-graph"><b>AUDIO</b><em>THE LAST 480 SAMPLES</em></div>
@@ -103,16 +104,16 @@ export const tcrExtra = (): Extra => ({
 });
 /** When the scope was drawn. Why: it changes one time each second (a word is the same as the next). */
 let scopeAt = 0;
-/** Draws the raw audio: the level on −60 … 0 dBFS, and the samples as a trace (full scale = the box). */
+/** Draws the raw audio: the level on −60 … 0 decibels relative to full scale, and the samples as a trace (full scale = the box). */
 function paintAudio(root: Element): void {
-  const r = ltc.state?.reader;
-  const pos = (db: number | undefined) => `${Math.max(0, Math.min(100, (((db ?? -120) + 60) / 60) * 100)).toFixed(1)}%`;
-  root.querySelector<HTMLElement>('[data-tcr-rms]')?.style.setProperty('width', pos(r?.rms_dbfs));
-  root.querySelector<HTMLElement>('[data-tcr-pk]')?.style.setProperty('left', pos(r?.peak_dbfs));
-  const line = root.querySelector('[data-tcr-scope]'), t = performance.now();
-  if (!line || (t - scopeAt < 1000 && line.getAttribute('points'))) return;
-  scopeAt = t;
-  line.setAttribute('points', (r?.scope ?? []).map((v, i) => `${i},${(50 - v * 48).toFixed(1)}`).join(' '));
+  const reader = ltc.state?.reader;
+  const percentOf = (decibels: number | undefined) => `${Math.max(0, Math.min(100, (((decibels ?? -120) + 60) / 60) * 100)).toFixed(1)}%`;
+  root.querySelector<HTMLElement>('[data-tcr-rms]')?.style.setProperty('width', percentOf(reader?.rms_dbfs));
+  root.querySelector<HTMLElement>('[data-tcr-pk]')?.style.setProperty('left', percentOf(reader?.peak_dbfs));
+  const line = root.querySelector('[data-tcr-scope]'), now = performance.now();
+  if (!line || (now - scopeAt < 1000 && line.getAttribute('points'))) return;
+  scopeAt = now;
+  line.setAttribute('points', (reader?.scope ?? []).map((sample, sampleIndex) => `${sampleIndex},${(50 - sample * 48).toFixed(1)}`).join(' '));
 }
 /** The time of the last draw of the bits and the scope. Why: they change only one time each second. */
 let slowAt = 0;
@@ -139,21 +140,21 @@ export function tcrHtml(): string {
 /** The screen key of each receiver. Why: receiver 1 and receiver 2 have their own timecode screens. */
 const TC_KEY = ['tc', 'tc2'];
 /**
- * Sets the anchor of receiver `i` from the last read. A read more than two frames from the prediction sets a new
+ * Sets the anchor of receiver `readerIndex` from the last read. A read more than two frames from the prediction sets a new
  * anchor. Without lock, it shows the last label in red.
  *
  * Why: `runTcr` counts on from the anchor at each frame.
  */
-function anchorOf(root: Element, i: number): void {
-  const r = readerOf(ltc.state, i), on = !!r?.locked;
-  const rate = RATES.find((x) => x.name === r?.rate);
-  if (on && rate && r?.tc) {
-    const sec = daySecOf(rate, r.tc), now = performance.now(), a = anchors[i];
-    const guess = a && a.rate === rate ? a.sec + (now - a.at) / 1000 : NaN;
-    if (!(Math.abs(guess - sec) < (2 * rate.den) / rate.num)) anchors[i] = { rate, sec, at: now };
+function anchorOf(root: Element, readerIndex: number): void {
+  const reader = readerOf(ltc.state, readerIndex), on = !!reader?.locked;
+  const rate = RATES.find((candidate) => candidate.name === reader?.rate);
+  if (on && rate && reader?.tc) {
+    const seconds = daySecOf(rate, reader.tc), now = performance.now(), anchor = anchors[readerIndex];
+    const guess = anchor && anchor.rate === rate ? anchor.seconds + (now - anchor.at) / 1000 : NaN;
+    if (!(Math.abs(guess - seconds) < (2 * rate.den) / rate.num)) anchors[readerIndex] = { rate, seconds, at: now };
   } else {
-    anchors[i] = null;
-    paintTcSplit(root.querySelector(`[data-tcr="${TC_KEY[i]}"]`), r?.tc ? tcText(r.tc, parseFloat(r.rate ?? '') || 0, !!r.drop) : '--:--:--:--', 'red');
+    anchors[readerIndex] = null;
+    paintTcSplit(root.querySelector(`[data-tcr="${TC_KEY[readerIndex]}"]`), reader?.tc ? tcText(reader.tc, parseFloat(reader.rate ?? '') || 0, !!reader.drop) : '--:--:--:--', 'red');
   }
 }
 
@@ -162,29 +163,29 @@ function anchorOf(root: Element, i: number): void {
  * Why: index.ts calls it when a new reply of the Tap comes.
  */
 export function paintTcr(root: Element): void {
-  const r = ltc.state?.reader;
-  const on = !!r?.locked;
+  const reader = ltc.state?.reader;
+  const on = !!reader?.locked;
   anchorOf(root, 0);
   anchorOf(root, 1);
-  const o = compareText(ltc.state?.compare), oink = ltc.state?.compare?.locked ? 'green' : 'red';
-  setDotName(root.querySelector('[data-tcr="off"]'), ltc.online && !ltc.state?.reader2 ? 'OLD TAP' : o.f, 8, ltc.online && !ltc.state?.reader2 ? 'yellow' : oink);
-  setDotName(root.querySelector('[data-tcr="offms"]'), o.ms || '-', 9, oink);
-  const old = ltc.online && !r;
-  setDotName(root.querySelector('[data-tcr="rate"]'), old ? 'OLD TAP' : r?.rate ?? (r?.source ? 'NO LTC' : '-'), 8, old ? 'yellow' : 'green');
-  setDotName(root.querySelector('[data-tcr="user"]'), r?.user ?? '--------', 8, 'green');
-  const lit: Record<string, boolean> = { lock: on, lock2: !!ltc.state?.reader2?.locked, drop: on && !!r?.drop, colour: on && !!r?.colour, parity: on && !!r?.parity_ok };
-  root.querySelectorAll<HTMLElement>('[data-tcr-lamp]').forEach((l) => l.classList.toggle('lit', lit[l.dataset.tcrLamp!]));
-  const t = performance.now();
-  if (on && t - slowAt < 1000 && root.querySelector('.tcr-bits')?.hasAttribute('data-bits')) return;
-  slowAt = t;
-  paintBits(root.querySelector('.tcr-bits'), on ? r?.bits ?? '' : '');
+  const compared = compareText(ltc.state?.compare), offsetInk = ltc.state?.compare?.locked ? 'green' : 'red';
+  setDotName(root.querySelector('[data-tcr="off"]'), ltc.online && !ltc.state?.reader2 ? 'OLD TAP' : compared.f, 8, ltc.online && !ltc.state?.reader2 ? 'yellow' : offsetInk);
+  setDotName(root.querySelector('[data-tcr="offms"]'), compared.ms || '-', 9, offsetInk);
+  const old = ltc.online && !reader;
+  setDotName(root.querySelector('[data-tcr="rate"]'), old ? 'OLD TAP' : reader?.rate ?? (reader?.source ? 'NO LTC' : '-'), 8, old ? 'yellow' : 'green');
+  setDotName(root.querySelector('[data-tcr="user"]'), reader?.user ?? '--------', 8, 'green');
+  const lit: Record<string, boolean> = { lock: on, lock2: !!ltc.state?.reader2?.locked, drop: on && !!reader?.drop, colour: on && !!reader?.colour, parity: on && !!reader?.parity_ok };
+  root.querySelectorAll<HTMLElement>('[data-tcr-lamp]').forEach((lampElement) => lampElement.classList.toggle('lit', lit[lampElement.dataset.tcrLamp!]));
+  const now = performance.now();
+  if (on && now - slowAt < 1000 && root.querySelector('.tcr-bits')?.hasAttribute('data-bits')) return;
+  slowAt = now;
+  paintBits(root.querySelector('.tcr-bits'), on ? reader?.bits ?? '' : '');
 }
 
 /** Draws the predicted label of each receiver at each frame (only the half that changed). Why: the timecode runs live. */
 export function runTcr(root: Element): void {
-  anchors.forEach((a, i) => {
-    if (!a) return;
-    const sec = a.sec + (performance.now() - a.at) / 1000;
-    paintTcSplit(root.querySelector(`[data-tcr="${TC_KEY[i]}"]`), label(a.rate, ((sec % 86400) + 86400) % 86400), 'green');
+  anchors.forEach((anchor, readerIndex) => {
+    if (!anchor) return;
+    const seconds = anchor.seconds + (performance.now() - anchor.at) / 1000;
+    paintTcSplit(root.querySelector(`[data-tcr="${TC_KEY[readerIndex]}"]`), label(anchor.rate, ((seconds % 86400) + 86400) % 86400), 'green');
   });
 }
