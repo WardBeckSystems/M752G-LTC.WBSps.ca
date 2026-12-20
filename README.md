@@ -13,8 +13,8 @@
 | **M752G Timecode Generator, 100 fps** | SMPTE TIMECODE AT 100 FPS, THREE CLOCKS | [#ltc](https://xtm.wbsps.ca/#ltc) | new; from [M752](https://github.com/WardBeckSystems/MODULES.COMMUNICATION.M752-Strobe-Generator) | [wbs-ltc](https://github.com/WardBeckSystems/M752G-LTC.WBSps.ca/tree/main/rust/src) |
 | **M752G Timecode Generator, SKOTEL** | TIMECODE FROM A START TIME YOU SET | [#ltc](https://xtm.wbsps.ca/#ltc) | new; from [M752](https://github.com/WardBeckSystems/MODULES.COMMUNICATION.M752-Strobe-Generator) | [wbs-ltc](https://github.com/WardBeckSystems/M752G-LTC.WBSps.ca/tree/main/rust/src) |
 | **M752R Timecode Reader** | READS AND COMPARES TWO TIMECODES | [#ltc](https://xtm.wbsps.ca/#ltc) | new; from [M752](https://github.com/WardBeckSystems/MODULES.COMMUNICATION.M752-Strobe-Generator) | [wbs-ltc](https://github.com/WardBeckSystems/M752G-LTC.WBSps.ca/tree/main/rust/src) |
-| **M752D Clock Distribution Driver** | SENDS LTC OUT, WATCHES SIXTEEN RETURNS | [#ltc](https://xtm.wbsps.ca/#ltc) (rack 2) | new; from [M752](https://github.com/WardBeckSystems/MODULES.COMMUNICATION.M752-Strobe-Generator) | [wbs-ltc](https://github.com/WardBeckSystems/M752G-LTC.WBSps.ca/tree/main/rust/src/cdd.rs) |
-| **M752S NRC Time Signal** | PIPS, TEN SECONDS OF SILENCE, THE TONE ON THE MARK | [#ltc](https://xtm.wbsps.ca/#ltc) (rack 2) | new | [wbs-ltc](https://github.com/WardBeckSystems/M752G-LTC.WBSps.ca/tree/main/rust/src/nrc.rs), [nrc.rs](https://github.com/WardBeckSystems/Ward-Beck-Generators/blob/main/rust/src/nrc.rs) |
+| **M752D Clock Distribution Driver** | SENDS LTC OUT, WATCHES SIXTEEN RETURNS | [#ltc](https://xtm.wbsps.ca/#ltc) | new; from [M752](https://github.com/WardBeckSystems/MODULES.COMMUNICATION.M752-Strobe-Generator) | [wbs-ltc](https://github.com/WardBeckSystems/M752G-LTC.WBSps.ca/tree/main/rust/src) |
+| **M752S NRC Time Signal** | PIPS, TEN SECONDS OF SILENCE, THE TONE ON THE MARK | [#ltc](https://xtm.wbsps.ca/#ltc) | new; from [M752](https://github.com/WardBeckSystems/MODULES.COMMUNICATION.M752-Strobe-Generator) | [wbs-ltc](https://github.com/WardBeckSystems/M752G-LTC.WBSps.ca/tree/main/rust/src) |
 <!-- /made:top -->
 
 The **M752G** makes SMPTE timecode (LTC), a clock that travels as sound. The **M752R** reads it and compares two of them.
@@ -106,6 +106,21 @@ Open the XTM at [#ltc](https://xtm.wbsps.ca/#ltc). The [Ward-Beck Audio Tap](htt
 4. WATCH OFFSET 2 - 1: the difference.
 5. PUSH POP OUT for a big screen.
 6. WATCH TIMECODE count in green.
+
+**M752D Clock Distribution Driver**
+
+1. PUSH DRIVE: its timecode goes out.
+2. PUSH a FAILURE lamp to pick a line.
+3. PICK what comes back at RETURN.
+4. PUSH ALARM OFF to quiet the alarm.
+5. WATCH the lamp: green ok, red a fault.
+
+**M752S NRC Time Signal**
+
+1. PUSH HOUR or MINUTE: where the mark is.
+2. PUSH ON: its flow goes out.
+3. PUSH MUTE to quiet this computer.
+4. WATCH TO THE MARK count down.
 <!-- /made:use -->
 
 ## Controls
@@ -248,36 +263,46 @@ Crate [`wbs-ltc`](https://github.com/WardBeckSystems/M752G-LTC.WBSps.ca/tree/mai
 | Public item | What it does |
 |---|---|
 | `fn plug()` | Connects the LTC generators to the host: the plugin, the signal path and the parameters. |
-| `const SAMPLE_RATE: u32 = 48_000` | The sample rate of each LTC flow, in Hz. |
-| `const REFS: [&str; 3] = ["utc", "computer", "offset"]` | The three references of a rate. |
-| `const OFFSETS_MIN: [i64; 38]` | The zone offsets of the OFFSET red list, in minutes (UTC-12:00 … UTC+14:00, with the half and three-quarter hours). |
-| `fn flow_id(r: &Rate, rf: &str) -> String` | Gives the flow id of a generator: "wbs-ltc-&lt;rate key>-&lt;ref>". |
-| `fn offset_text(s: i64) -> String` | Gives an offset in seconds as text: "+05:30", "-03:30", "±00:00". |
-| `fn label(r: &Rate, rf: &str) -> String` | Gives the label of a flow: "LTC 29.97 DF UTC", "LTC 25 COMPUTER", "LTC 30 OFFSET". |
-| `fn tx_slot(flow_id: &str) -> Option<usize>` | Gives the index of the AES67 group of a generator: .161 … .181, rate by rate, UTC / COMPUTER / OFFSET; TC100 TAI .182. |
-| `const TAI_GEN: usize = RATES.len() * 3` | The index of the TAI generator: TC100 on TAI, with no leap seconds (the MXL clock itself). |
+| `const SAMPLE_RATE: u32 = 48_000` | The sample rate of each LTC flow, in hertz. |
+| `const REFERENCES: [&str; 3] = ["utc", "computer", "offset"]` | The three references of a rate. |
+| `const OFFSETS_MINUTES: [i64; 38]` | The zone offsets of the OFFSET red list, in minutes (UTC-12:00 … UTC+14:00, with the half and three-quarter hours). |
+| `fn flow_id(rate: &Rate, reference: &str) -> String` | Gives the flow id of a generator: "wbs-ltc-&lt;rate key>-&lt;ref>". |
+| `fn offset_text(seconds: i64) -> String` | Gives an offset in seconds as text: "+05:30", "-03:30", "±00:00". |
+| `fn label(rate: &Rate, reference: &str) -> String` | Gives the label of a flow: "LTC 29.97 DF UTC", "LTC 25 COMPUTER", "LTC 30 OFFSET". |
+| `fn transmitter_slot(flow_id: &str) -> Option<usize>` | Gives the index of the AES67 group of a generator: .161 … .181, rate by rate, UTC / COMPUTER / OFFSET; TC100 TAI .182. |
+| `const TAI_GENERATOR: usize = RATES.len() * 3` | The index of the TAI generator: TC100 on TAI, with no leap seconds (the MXL clock itself). |
 | `const TAI_RATE: usize = 6` | The index of the rate of the TAI generator in RATES (TC100). |
-| `fn gen_of(k: usize) -> (usize, &'static str)` | Gives the rate (an index into RATES) and the reference of generator `k`. |
+| `fn generator_of(generator: usize) -> (usize, &'static str)` | Gives the rate (an index into RATES) and the reference of generator `k`. |
 | `fn start()` | Starts the side thread of the clocks, the writer, the TCG-80 and the readers (one time). |
 | `fn devices() -> Vec<wbs_plugin::Device>` | Gives the devices of the LTC bucket (GET /api/plugins): each generator (seven rates × UTC / COMPUTER / OFFSET, then TC100 TAI), the SKOTEL TCG-80, then the two … |
 | `fn status() -> Value` | GET /api/ltc: the clocks, the offsets, each rate with its generators, the readers, the comparison and the TCG-80. |
 | `const ALWAYS: usize = 6 * 3` | The index of TC100 UTC (100 fps, UTC). |
 | `const ALWAYS_FLOW: &str = "wbs-ltc-100-utc"` | The flow id of TC100 UTC. |
-| `fn post(d: &Map<String, Value>) -> Result<Value, String>` | POST /api/ltc: changes the TCG-80, a reader, a START or an OFFSET, and gives the new status. - {"skotel": {...}}: the TCG-80 (skotel.rs). - {"reader": {...}} … |
+| `fn post(request: &Map<String, Value>) -> Result<Value, String>` | POST /api/ltc: changes the TCG-80, a reader, a START or an OFFSET, and gives the new status. - {"skotel": {...}} or {"skotel2": {...}}: a TCG-80 (skotel.rs). - … |
 
 ### Face
 
 <details>
-<summary>29 exports</summary>
+<summary>39 exports</summary>
 
 | Export | File | What it is |
 |---|---|---|
-| `mxlHtml()` | [web/MXL.ts](web/MXL.ts) | Gives the HTML of the MXL clock module. |
+| `cddHtml(driveIndex)` | [web/CDD.ts](web/CDD.ts) | Gives the HTML of DRIVE `driveIndex` (from 0). |
+| `cddRackHtml()` | [web/CDD.ts](web/CDD.ts) | Gives the two drives, bucket 2 of the LTC bucket. |
+| `paintCdd(root)` | [web/CDD.ts](web/CDD.ts) | Draws the screens of both drives: the drive's time, the picked line's verdict and delay, the alarm. |
+| `wireCdd(element, redraw)` | [web/CDD.ts](web/CDD.ts) | Wires the keys, the lamps and the RETURN picks. |
+| `cddShape(state)` | [web/CDD.ts](web/CDD.ts) | Gives the shape of the M752D for the poll: what changes the HTML (not the times). |
+| `mxlHtml()` | [web/MXL.ts](web/MXL.ts) | Gives the HTML (HyperText Markup Language) of the MXL clock module. |
 | `paintMxl(root)` | [web/MXL.ts](web/MXL.ts) | Draws the TAI timecode at each frame, and LEAP one time. |
-| `skotelHtml()` | [web/SKOTEL.ts](web/SKOTEL.ts) | Gives the HTML of the TCG-80 module. |
-| `paintSkotel(root)` | [web/SKOTEL.ts](web/SKOTEL.ts) | Draws the banks and the VL lamp at each frame while the bucket shows. |
+| `nrcHtml()` | [web/NRC.ts](web/NRC.ts) | Gives the HTML (HyperText Markup Language) of the M752S. |
+| `paintNrc(root)` | [web/NRC.ts](web/NRC.ts) | Draws the countdown and the lamp, each frame while the bucket shows. |
+| `wireNrc(element, redraw)` | [web/NRC.ts](web/NRC.ts) | Wires the keys, and starts the speakers on the first click on the page. |
+| `nrcShape(state)` | [web/NRC.ts](web/NRC.ts) | The shape of the M752S for the poll: what changes the HTML. |
+| `const UNITS` | [web/SKOTEL.ts](web/SKOTEL.ts) | The number of units. |
+| `skotelHtml()` | [web/SKOTEL.ts](web/SKOTEL.ts) | Gives the HTML (HyperText Markup Language) of every TCG-80, side by side. |
+| `paintSkotel(root)` | [web/SKOTEL.ts](web/SKOTEL.ts) | Draws the banks and the `VL` lamp at each frame while the bucket shows. |
 | `wireSkotel(root, redraw)` | [web/SKOTEL.ts](web/SKOTEL.ts) | Connects the controls of the TCG-80 one time on the bucket. |
-| `pick(i)` | [web/TCR.ts](web/TCR.ts) | Gives the RECEIVER pick of receiver `i`: the started LTC first, then the other flows. |
+| `pick(readerIndex)` | [web/TCR.ts](web/TCR.ts) | Gives the RECEIVER pick of receiver `readerIndex`: the started LTC first, then the other flows. |
 | `const tcrExtra` | [web/TCR.ts](web/TCR.ts) | The raw audio on the circuit board of TC-R (hold the model number): what receiver 1 hears. |
 | `tcrHtml()` | [web/TCR.ts](web/TCR.ts) | Gives the HTML of the TC-R module. |
 | `paintTcr(root)` | [web/TCR.ts](web/TCR.ts) | Draws what the Tap read: the anchors, the offset, RATE, USER, the lamps, the level, the scope and the bits. |
@@ -285,28 +310,28 @@ Crate [`wbs-ltc`](https://github.com/WardBeckSystems/M752G-LTC.WBSps.ca/tree/mai
 | `class LtcView` | [web/index.ts](web/index.ts) | The view of the LTC bucket: the MXL clock, the seven rates, the SKOTEL and the M752R reader. |
 | `const speaker` | [web/ltc-speaker.ts](web/ltc-speaker.ts) | The one speaker of the page. |
 | `const readerOf` | [web/ltc.ts](web/ltc.ts) | Gives reader 0 or reader 1 of a state. |
-| `compareText(c)` | [web/ltc.ts](web/ltc.ts) | Gives an offset as text: frames to two places, and milliseconds. |
+| `compareText(comparison)` | [web/ltc.ts](web/ltc.ts) | Gives an offset as text: frames to two places, and milliseconds. |
 | `const REFS` | [web/ltc.ts](web/ltc.ts) | The three references of each rate, in the order of the modules. |
 | `const ltc` | [web/ltc.ts](web/ltc.ts) | The one client of the LTC bucket. |
 | `const tcSplitHtml` | [web/tc-split.ts](web/tc-split.ts) | Gives the markup of a split screen, with `attr` on its outer span. |
-| `paintTcSplit(el, text, ink)` | [web/tc-split.ts](web/tc-split.ts) | Writes `text` into a split screen: HH:MM:SS: on the left, the two frame digits on the right. |
+| `paintTcSplit(element, text, ink)` | [web/tc-split.ts](web/tc-split.ts) | Writes `text` into a split screen: `HH:MM:SS:` on the left, the two frame digits on the right. |
 | `const TCR_PAGE` | [web/tcr-page.ts](web/tcr-page.ts) | True on the address …/tcr or ?tcr. |
 | `mountTcrPage()` | [web/tcr-page.ts](web/tcr-page.ts) | Replaces the console with the big reader. |
 | `popOutTcr(compare)` | [web/tcr-page.ts](web/tcr-page.ts) | Opens the pop-out in its own window: M752R, or TCRC (the compare). |
 | `const TCRC_PAGE` | [web/tcr-page.ts](web/tcr-page.ts) | True on the address …/tcrc or ?tcrc. |
 | `mountTcrcPage()` | [web/tcr-page.ts](web/tcr-page.ts) | Replaces the console with the TCRC page. |
 | `const RATES` | [web/timecode.ts](web/timecode.ts) | The seven rates as the Tap has them: key, model, frames each second as a ratio, drop frame. |
-| `const sepOf` | [web/timecode.ts](web/timecode.ts) | Gives the mark before the frames: ';' for drop frame, '.' at 100 fps, else ':'. |
-| `const tcText` | [web/timecode.ts](web/timecode.ts) | Gives "HH:MM:SS:FF" of a reader with the correct mark before the frames. |
-| `label(r, daySec)` | [web/timecode.ts](web/timecode.ts) | Gives the label of the instant `daySec` seconds after midnight (the ltc::label of the Tap). |
-| `daySecOf(r, tc)` | [web/timecode.ts](web/timecode.ts) | Gives the seconds after midnight of a label (for drop frame, without the skipped labels). |
-| `offsetText(s)` | [web/timecode.ts](web/timecode.ts) | Gives an offset as text: "+05:30", "-03:30", "±00:00" (the offset_text of the Tap). |
+| `const separatorOf` | [web/timecode.ts](web/timecode.ts) | Gives the mark before the frames: ';' for drop frame, '.' at 100 frames per second, else ':'. |
+| `const tcText` | [web/timecode.ts](web/timecode.ts) | Gives `HH:MM:SS:FF` of a reader with the correct mark before the frames. |
+| `label(rate, daySeconds)` | [web/timecode.ts](web/timecode.ts) | Gives the label of the instant `daySeconds` seconds after midnight (the ltc::label of the Tap). |
+| `daySecOf(rate, tc)` | [web/timecode.ts](web/timecode.ts) | Gives the seconds after midnight of a label (for drop frame, without the skipped labels). |
+| `offsetText(seconds)` | [web/timecode.ts](web/timecode.ts) | Gives an offset as text: "+05:30", "-03:30", "±00:00" (the offset_text of the Tap). |
 
 </details>
 
-`data-*` handles (the code looks for them): `data-bits`, `data-ff`, `data-ltc-big`, `data-ltc-div`, `data-ltc-listen`, `data-ltc-lock`, `data-ltc-offset`, `data-ltc-rx`, `data-ltc-start`, `data-ltc-warn`, `data-mxl`, `data-pre`, `data-s`, `data-shown`, `data-sk`, `data-sk-bank`, `data-sk-lamp`, `data-sk-wheel`, `data-tcr`, `data-tcr-lamp`, `data-tcr-pk`, `data-tcr-pop`, `data-tcr-rms`, `data-tcr-scope`, `data-tcrc-pk`, `data-tcrc-rms`, `data-tcrc-src`, `data-tcrc-tc`.
+`data-*` handles (the code looks for them): `data-bits`, `data-cdd-alarm`, `data-cdd-alarm-off`, `data-cdd-drive`, `data-cdd-line`, `data-cdd-ms`, `data-cdd-rx`, `data-cdd-say`, `data-cdd-tc`, `data-ff`, `data-ltc-big`, `data-ltc-div`, `data-ltc-listen`, `data-ltc-lock`, `data-ltc-offset`, `data-ltc-rx`, `data-ltc-start`, `data-ltc-subcarrier`, `data-ltc-subcarrier-level`, `data-ltc-warn`, `data-mxl`, `data-nrc-count`, `data-nrc-lamp`, `data-nrc-mark`, `data-nrc-mute`, `data-nrc-on`, `data-pre`, `data-s`, `data-shown`, `data-sk`, `data-sk-bank`, `data-sk-lamp`, `data-sk-unit`, `data-sk-wheel`, `data-tcr`, `data-tcr-lamp`, `data-tcr-pk`, `data-tcr-pop`, `data-tcr-rms`, `data-tcr-scope`, `data-tcrc-pk`, `data-tcrc-rms`, `data-tcrc-src`, `data-tcrc-tc`.
 
-`data-*` marks (the face writes them; the XTM's shell or CSS reads them): `data-dm-cols`, `data-ltc`, `data-mode`, `data-show`.
+`data-*` marks (the face writes them; the XTM's shell or CSS reads them): `data-cdd`, `data-dm-cols`, `data-homage`, `data-ltc`, `data-mode`, `data-rack-break`, `data-rack-units`, `data-show`.
 <!-- /made:hooks -->
 
 ## Build with it
@@ -322,14 +347,14 @@ wbs-ltc = { path = "../../LTC.WBSps.ca/rust" }
 The example [rust/examples/use_it.rs](rust/examples/use_it.rs):
 
 ```rust
-//! Makes one second of the 25 fps timecode that the M752G sends, and reads it back as the M752R does.
+//! Makes one second of the 25 frames per second timecode that the M752G sends, and reads it back as the M752R does.
 use wbs_generators::ltc::{Decoder, Ltc, RATES};
 
 fn main() {
-    let rate = RATES.iter().find(|r| r.key == "25").unwrap();
-    let mut pcm = vec![0.0f64; wbs_ltc::SAMPLE_RATE as usize]; // one second, mono, 48 kHz
+    let rate = RATES.iter().find(|candidate| candidate.key == "25").unwrap();
+    let mut pcm = vec![0.0f64; wbs_ltc::SAMPLE_RATE as usize]; // one second, mono, 48 kilohertz
     Ltc::new(*rate, wbs_ltc::SAMPLE_RATE).fill(10 * 3600 * 48_000, &mut pcm); // from 10:00:00:00
-    let pcm: Vec<f32> = pcm.iter().map(|v| *v as f32).collect();
+    let pcm: Vec<f32> = pcm.iter().map(|sample| *sample as f32).collect();
     let words = Decoder::new(wbs_ltc::SAMPLE_RATE).push(&pcm);
     let last = words.last().expect("no timecode read");
     println!("{}: {} words read, the last is {}", wbs_ltc::flow_id(rate, "utc"), words.len(), last.tc);
