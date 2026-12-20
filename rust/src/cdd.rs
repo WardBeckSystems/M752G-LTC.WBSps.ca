@@ -1,6 +1,6 @@
 // Copyright (c) 2016 Tony Kuzub, contributor and maintainer (i@like.audio). Licensed under the Apache License, Version 2.0 (http://www.apache.org/licenses/LICENSE-2.0). Ward-Beck Systems is a trademark (Ward-Beck.com - Ward-Beck.ca).
-//! M752D: the clock distribution driver (LEITCH theme: CDD-5400), an LTC return-patch receiver for monitoring many
-//! lines of LTC.
+//! M752D: the clock distribution driver (LEITCH (Leitch Technology) theme: CDD-5400), an LTC (Linear Timecode)
+//! return-patch receiver for monitoring many lines of LTC, read from MXL (Media eXchange Layer) flows.
 //!
 //! Why: the user asked for it (user, 2026-12-17: "add a leitch CDD5400 that is an LTC clock distribution amplifier
 //! that checks the line to make sure it's getting the signal over sdp", "it should detect faults", "like feedback and
@@ -8,19 +8,20 @@
 //! generated, from it", "then it is sent to a device and sent back to a receiver and it is looked at", "since it's an
 //! MXL slow").
 //!
-//! - Two DRIVES. Each writes its own LTC (30 fps, UTC) into its MXL flow `wbs-ltc-cdd-<n>`. The flow's AES67
-//!   transmitter (on demand) announces its SDP, so a device anywhere on the network can take it. Its user bits carry
-//!   the drive's signature, "CDD5400" and the drive number (hex CDD5400n), so a return tells which drive it came from.
+//! - Two DRIVES. Each writes its own LTC (30 frames per second, UTC (Coordinated Universal Time)) into its MXL flow
+//!   `wbs-ltc-cdd-<n>`. The flow's AES67 (Audio Engineering Society standard 67) transmitter (on demand) announces its
+//!   SDP (Session Description Protocol), so a device anywhere on the network can take it. Its user bits carry
+//!   the drive's signature, "CDD5400" and the drive number (hexadecimal CDD5400n), so a return tells which drive it came from.
 //! - Sixteen RETURN lines a drive. Each is a receiver: the flow (and channel) that the device sends back. Each line's
 //!   LTC is decoded and judged:
-//!   - `ok`: our drive's code, on time (the delay under LATE_S)
+//!   - `ok`: our drive's code, on time (the delay under LATE_SECONDS)
 //!   - `no-signal`: no flow, or silence
 //!   - `no-ltc`: sound, but no LTC words
 //!   - `feedback`: the line is patched straight back to a drive of this module: no device in the loop
 //!   - `double`: the same return on two lines
 //!   - `cross`: the other drive's code (a return patched to the wrong line)
 //!   - `foreign`: LTC that no drive of this module made (a return patch from somewhere else)
-//!   - `late`: our code, but more than LATE_S behind the drive
+//!   - `late`: our code, but more than LATE_SECONDS behind the drive
 //!   - `frozen`: our code, but its time stands still (a device that holds)
 //! - MXL is slow: a line goes to a fault only after the fault held HOLD_FAULT, and back to ok after HOLD_OK. Each
 //!   reader reads behind the write head 50 times a second, as M752R does.
@@ -50,21 +51,22 @@ pub const LINES: usize = 16;
 const HOLD_FAULT: Duration = Duration::from_secs(3);
 const HOLD_OK: Duration = Duration::from_secs(1);
 /// The most a return may be behind its drive and still be ok, in seconds. Why: a device and two MXL hops in between.
-const LATE_S: f64 = 0.5;
-/// Below this RMS a line is silent. Why: the LTC level is −6 dBFS; −60 dBFS is nothing on the line.
+const LATE_SECONDS: f64 = 0.5;
+/// Below this RMS (Root Mean Square) a line is silent. Why: the LTC level is −6 decibels relative to full scale; −60 is
+/// nothing on the line.
 const SILENT_DBFS: f32 = -60.0;
-/// The rate of the drives: 30 fps (non-drop), as a house clock line. Why: one rate makes every return comparable.
+/// The rate of the drives: 30 frames per second (non-drop), as a house clock line. Why: one rate makes every return comparable.
 const RATE_KEY: &str = "30";
 
-/// Gives the flow id of drive `d` (from 0): wbs-ltc-cdd-1, wbs-ltc-cdd-2. Why: the transmitter, the device and the
+/// Gives the flow id of `drive` (from 0): wbs-ltc-cdd-1, wbs-ltc-cdd-2. Why: the transmitter, the device and the
 /// feedback check find the drive by it.
-pub fn drive_flow(d: usize) -> String {
-    format!("wbs-ltc-cdd-{}", d + 1)
+pub fn drive_flow(drive: usize) -> String {
+    format!("wbs-ltc-cdd-{}", drive + 1)
 }
 
-/// Gives the user bits of drive `d`: C D D 5 4 0 0 n (group 1 first). Why: a return tells its drive by them.
-fn signature(d: usize) -> UserBits {
-    UserBits { groups: [0xC, 0xD, 0xD, 5, 4, 0, 0, (d + 1) as u8], bgf: [false; 3] }
+/// Gives the user bits of `drive`: C D D 5 4 0 0 n (group 1 first). Why: a return tells its drive by them.
+fn signature(drive: usize) -> UserBits {
+    UserBits { groups: [0xC, 0xD, 0xD, 5, 4, 0, 0, (drive + 1) as u8], bgf: [false; 3] }
 }
 
 /// The verdict of one return line. Why: the face lights a lamp by it.
@@ -83,7 +85,7 @@ pub enum Verdict {
 }
 
 impl Verdict {
-    /// The word of the API. Why: the face and the logs read it.
+    /// The word of the API (Application Programming Interface). Why: the face and the logs read it.
     pub fn word(self) -> &'static str {
         match self {
             Verdict::Off => "off",
@@ -100,14 +102,14 @@ impl Verdict {
     }
 }
 
-/// What one decoded word tells, against drive `d`, `delay_s` behind it: the verdict of the code alone.
+/// What one decoded word tells, against `drive`, `delay_seconds` behind it: the verdict of the code alone.
 ///
 /// Why: the judge of a line, apart from the threads, so that the tests can try every case.
-pub fn judge_word(d: usize, user: &str, delay_s: f64, frozen: bool) -> Verdict {
-    let own = signature(d).hex();
+pub fn judge_word(drive: usize, user: &str, delay_seconds: f64, frozen: bool) -> Verdict {
+    let own = signature(drive).hex();
     if user == own {
-        if frozen { Verdict::Frozen } else if !(-LATE_S..=LATE_S).contains(&delay_s) { Verdict::Late } else { Verdict::Ok }
-    } else if (0..DRIVES).any(|o| o != d && user == signature(o).hex()) {
+        if frozen { Verdict::Frozen } else if !(-LATE_SECONDS..=LATE_SECONDS).contains(&delay_seconds) { Verdict::Late } else { Verdict::Ok }
+    } else if (0..DRIVES).any(|other| other != drive && user == signature(other).hex()) {
         Verdict::Cross
     } else {
         Verdict::Foreign
@@ -120,12 +122,12 @@ struct Line {
     source: String,
     channel: usize,
     /// Increases at each new patch: the thread opens the flow again.
-    rev: u64,
+    revision: u64,
     label: String,
     /// The verdict now (what the reading says) and since when; the verdict shown (held: MXL is slow).
     seen: Option<(Verdict, Instant)>,
     shown: Option<Verdict>,
-    delay_s: Option<f64>,
+    delay_seconds: Option<f64>,
     tc: Option<String>,
     user: Option<String>,
     rms: f32,
@@ -144,18 +146,18 @@ struct Drive {
 
 /// Gives the drives. The first call reads cdd.json. Why: one state for the API and the threads.
 fn drives() -> &'static [Mutex<Drive>; DRIVES] {
-    static S: OnceLock<[Mutex<Drive>; DRIVES]> = OnceLock::new();
-    S.get_or_init(|| {
-        let v: Value = std::fs::read_to_string(path()).ok().and_then(|t| serde_json::from_str(&t).ok()).unwrap_or(Value::Null);
-        std::array::from_fn(|d| {
-            let s = &v["drives"][d];
+    static DRIVE_STATES: OnceLock<[Mutex<Drive>; DRIVES]> = OnceLock::new();
+    DRIVE_STATES.get_or_init(|| {
+        let saved: Value = std::fs::read_to_string(path()).ok().and_then(|text| serde_json::from_str(&text).ok()).unwrap_or(Value::Null);
+        std::array::from_fn(|drive_index| {
+            let saved_drive = &saved["drives"][drive_index];
             Mutex::new(Drive {
-                on: s["on"].as_bool().unwrap_or(d == 0),
+                on: saved_drive["on"].as_bool().unwrap_or(drive_index == 0),
                 alarm_off: false,
                 lines: (0..LINES)
-                    .map(|l| Line {
-                        source: s["lines"][l]["source"].as_str().unwrap_or("").to_string(),
-                        channel: s["lines"][l]["channel"].as_u64().unwrap_or(0) as usize,
+                    .map(|line_index| Line {
+                        source: saved_drive["lines"][line_index]["source"].as_str().unwrap_or("").to_string(),
+                        channel: saved_drive["lines"][line_index]["channel"].as_u64().unwrap_or(0) as usize,
                         ..Line::default()
                     })
                     .collect(),
@@ -171,14 +173,14 @@ fn path() -> std::path::PathBuf {
 
 /// Keeps the drives' keys and the patches in cdd.json. Why: `post` calls it after each change.
 fn save() {
-    let v: Vec<Value> = drives()
+    let saved_drives: Vec<Value> = drives()
         .iter()
-        .map(|m| {
-            let g = lock(m);
-            json!({"on": g.on, "lines": g.lines.iter().map(|l| json!({"source": l.source, "channel": l.channel})).collect::<Vec<_>>()})
+        .map(|drive_lock| {
+            let drive = lock(drive_lock);
+            json!({"on": drive.on, "lines": drive.lines.iter().map(|line| json!({"source": line.source, "channel": line.channel})).collect::<Vec<_>>()})
         })
         .collect();
-    let _ = std::fs::write(path(), json!({"drives": v}).to_string());
+    let _ = std::fs::write(path(), json!({"drives": saved_drives}).to_string());
 }
 
 /// Starts the drive writer and the return readers. Why: lib.rs `start` calls it.
@@ -188,100 +190,100 @@ pub fn start() {
     std::thread::Builder::new().name("ltc-cdd-rx".into()).spawn(read_loop).ok();
 }
 
-/// Writes each drive that is on, sample by sample on the TAI clock, with its signature in the user bits.
+/// Writes each drive that is on, sample by sample on the TAI (International Atomic Time) clock, with its signature in the user bits.
 ///
 /// Why: "a signal is generated, from it" (user, 2026-12-17). Its transmitter (on demand) announces its SDP.
 fn write_loop() {
-    let ri = RATES.iter().position(|r| r.key == RATE_KEY).unwrap_or(3);
-    let mut gens: Vec<Ltc> = (0..DRIVES).map(|d| { let mut g = Ltc::new(RATES[ri], SAMPLE_RATE); g.set_user(signature(d)); g }).collect();
+    let rate_index = RATES.iter().position(|rate| rate.key == RATE_KEY).unwrap_or(3);
+    let mut encoders: Vec<Ltc> = (0..DRIVES).map(|drive_index| { let mut encoder = Ltc::new(RATES[rate_index], SAMPLE_RATE); encoder.set_user(signature(drive_index)); encoder }).collect();
     let mut flows: Vec<Option<Arc<MxlFlow>>> = vec![None, None];
     let mut cursor = now_sample();
-    let mut buf = vec![0.0f64; (SAMPLES_PER_SECOND / 10) as usize];
+    let mut block = vec![0.0f64; (SAMPLES_PER_SECOND / 10) as usize];
     loop {
         std::thread::sleep(Duration::from_millis(5));
-        for d in 0..DRIVES {
-            let on = lock(&drives()[d]).on;
-            if on == flows[d].is_some() { continue; }
-            let id = drive_flow(d);
-            let tx = |enabled: bool| {
-                let mut b = Map::new();
-                b.insert("flow_id".into(), json!(id));
-                b.insert("enabled".into(), json!(enabled));
-                if let Err(e) = wbs_plugin::services::aes67().control(&b) {
-                    wbs_log::warn("ltc", &format!("{id}: transmitter {}: {e}", if enabled { "on" } else { "off" }));
+        for drive_index in 0..DRIVES {
+            let on = lock(&drives()[drive_index]).on;
+            if on == flows[drive_index].is_some() { continue; }
+            let id = drive_flow(drive_index);
+            let transmitter = |enabled: bool| {
+                let mut body = Map::new();
+                body.insert("flow_id".into(), json!(id));
+                body.insert("enabled".into(), json!(enabled));
+                if let Err(control_error) = wbs_plugin::services::aes67().control(&body) {
+                    wbs_log::warn("ltc", &format!("{id}: transmitter {}: {control_error}", if enabled { "on" } else { "off" }));
                 }
             };
             if on {
-                let e = engine();
-                let f = Arc::new(MxlFlow::new(&e.shm_base_dir(), &e.domain_id(), &id, &format!("LTC DRIVE {}", d + 1), SAMPLE_RATE, 1, SAMPLES_PER_SECOND as usize * 2, 256, "generator"));
-                f.ensure_open();
-                wbs_mxl::register_flow(f.clone());
-                flows[d] = Some(f);
-                tx(true);
-                wbs_log::info("ltc", &format!("M752D DRIVE {} on ({id})", d + 1));
-            } else if let Some(f) = flows[d].take() {
-                tx(false);
+                let media_engine = engine();
+                let flow = Arc::new(MxlFlow::new(&media_engine.shm_base_dir(), &media_engine.domain_id(), &id, &format!("LTC DRIVE {}", drive_index + 1), SAMPLE_RATE, 1, SAMPLES_PER_SECOND as usize * 2, 256, "generator"));
+                flow.ensure_open();
+                wbs_mxl::register_flow(flow.clone());
+                flows[drive_index] = Some(flow);
+                transmitter(true);
+                wbs_log::info("ltc", &format!("M752D DRIVE {} on ({id})", drive_index + 1));
+            } else if let Some(flow) = flows[drive_index].take() {
+                transmitter(false);
                 wbs_mxl::unregister_flow(&id);
-                f.close();
-                wbs_log::info("ltc", &format!("M752D DRIVE {} off", d + 1));
+                flow.close();
+                wbs_log::info("ltc", &format!("M752D DRIVE {} off", drive_index + 1));
             }
         }
         let now = now_sample();
         if now <= cursor { continue; }
         if now - cursor > SAMPLES_PER_SECOND { cursor = now - SAMPLES_PER_SECOND / 100; }
-        let n = ((now - cursor) as usize).min(buf.len());
-        for (g, f) in gens.iter_mut().zip(&flows) {
-            let Some(f) = f else { continue };
-            let out = &mut buf[..n];
-            g.fill(day_sample(cursor, 0), out);
-            wbs_mxl::write_planar_at(f, cursor, &[out.to_vec()]);
+        let sample_count = ((now - cursor) as usize).min(block.len());
+        for (encoder, flow) in encoders.iter_mut().zip(&flows) {
+            let Some(flow) = flow else { continue };
+            let out = &mut block[..sample_count];
+            encoder.fill(day_sample(cursor, 0), out);
+            wbs_mxl::write_planar_at(flow, cursor, &[out.to_vec()]);
         }
-        cursor += n as u64;
+        cursor += sample_count as u64;
     }
 }
 
-/// Gives a label of the day "HH:MM:SS:FF" (at `nom` frames a second) as seconds after midnight.
-fn secs_of(h: u32, m: u32, s: u32, f: u32, nom: f64) -> f64 {
-    f64::from(h * 3600 + m * 60 + s) + f64::from(f) / nom
+/// Gives a label of the day "HH:MM:SS:FF" (at `nominal_rate` frames a second) as seconds after midnight.
+fn seconds_of(hours: u32, minutes: u32, seconds: u32, frames: u32, nominal_rate: f64) -> f64 {
+    f64::from(hours * 3600 + minutes * 60 + seconds) + f64::from(frames) / nominal_rate
 }
 
-/// Gives `a − b` folded into ±12 h. Why: a delay across midnight.
-fn fold(d: f64) -> f64 {
-    if d > 43_200.0 { d - 86_400.0 } else if d < -43_200.0 { d + 86_400.0 } else { d }
+/// Gives a `difference` (the drive's time less the return's) folded into ±12 hours. Why: a delay across midnight.
+fn fold(difference: f64) -> f64 {
+    if difference > 43_200.0 { difference - 86_400.0 } else if difference < -43_200.0 { difference + 86_400.0 } else { difference }
 }
 
 /// One open return: its reader, decoder, cursor and channel. Why: the reader thread keeps them between polls.
-struct Open { rev: u64, r: Option<Reader>, dec: Decoder, cursor: usize, ch: usize, fed: u64, sr: f64 }
+struct Open { revision: u64, reader: Option<Reader>, decoder: Decoder, cursor: usize, channel: usize, fed: u64, sample_rate: f64 }
 
 /// Reads every patched return 50 times a second, decodes it and judges it.
 ///
 /// Why: "sent back to a receiver and it is looked at" (user, 2026-12-17).
 fn read_loop() {
-    let mut open: Vec<Open> = (0..DRIVES * LINES).map(|_| Open { rev: u64::MAX, r: None, dec: Decoder::new(48_000), cursor: 0, ch: 0, fed: 0, sr: 48_000.0 }).collect();
-    let nom = RATES.iter().find(|r| r.key == RATE_KEY).map_or(30.0, |r| r.nominal() as f64);
+    let mut open: Vec<Open> = (0..DRIVES * LINES).map(|_| Open { revision: u64::MAX, reader: None, decoder: Decoder::new(48_000), cursor: 0, channel: 0, fed: 0, sample_rate: 48_000.0 }).collect();
+    let nominal_rate = RATES.iter().find(|rate| rate.key == RATE_KEY).map_or(30.0, |rate| rate.nominal() as f64);
     loop {
         std::thread::sleep(Duration::from_millis(20));
         // The patches of every line now, for DOUBLE.
-        let patches: Vec<(String, usize)> = drives().iter().flat_map(|m| lock(m).lines.iter().map(|l| (l.source.clone(), l.channel)).collect::<Vec<_>>()).collect();
-        for d in 0..DRIVES {
-            for l in 0..LINES {
-                let o = &mut open[d * LINES + l];
-                let (source, rev) = { let g = lock(&drives()[d]); (g.lines[l].source.clone(), g.lines[l].rev) };
-                if o.rev != rev {
-                    o.rev = rev;
-                    o.r = None;
-                    o.fed = 0;
-                    let mut g = lock(&drives()[d]);
-                    let ln = &mut g.lines[l];
-                    (ln.seen, ln.shown, ln.delay_s, ln.tc, ln.user, ln.rms, ln.last_word, ln.last_label, ln.moved, ln.label) = (None, None, None, None, None, 0.0, None, None, None, String::new());
+        let patches: Vec<(String, usize)> = drives().iter().flat_map(|drive_lock| lock(drive_lock).lines.iter().map(|line| (line.source.clone(), line.channel)).collect::<Vec<_>>()).collect();
+        for drive_index in 0..DRIVES {
+            for line_index in 0..LINES {
+                let open_return = &mut open[drive_index * LINES + line_index];
+                let (source, revision) = { let drive = lock(&drives()[drive_index]); (drive.lines[line_index].source.clone(), drive.lines[line_index].revision) };
+                if open_return.revision != revision {
+                    open_return.revision = revision;
+                    open_return.reader = None;
+                    open_return.fed = 0;
+                    let mut drive = lock(&drives()[drive_index]);
+                    let line = &mut drive.lines[line_index];
+                    (line.seen, line.shown, line.delay_seconds, line.tc, line.user, line.rms, line.last_word, line.last_label, line.moved, line.label) = (None, None, None, None, None, 0.0, None, None, None, String::new());
                 }
                 let now = Instant::now();
                 // What the line is, before any reading.
                 let fixed = if source.is_empty() {
                     Some(Verdict::Off)
-                } else if (0..DRIVES).any(|x| drive_flow(x) == source) {
+                } else if (0..DRIVES).any(|other_drive| drive_flow(other_drive) == source) {
                     Some(Verdict::Feedback)
-                } else if patches.iter().filter(|p| p.0 == source && p.1 == lock(&drives()[d]).lines[l].channel).count() > 1 {
+                } else if patches.iter().filter(|patch| patch.0 == source && patch.1 == lock(&drives()[drive_index]).lines[line_index].channel).count() > 1 {
                     Some(Verdict::Double)
                 } else {
                     None
@@ -289,38 +291,38 @@ fn read_loop() {
                 let mut verdict = fixed;
                 let mut word = None;
                 if fixed.is_none() {
-                    if o.r.is_none() {
-                        if let Some(x) = Reader::open(&source) {
-                            let ch = lock(&drives()[d]).lines[l].channel;
-                            o.ch = ch.min(x.channels().saturating_sub(1));
-                            o.dec = Decoder::new(x.rate());
-                            o.sr = x.rate() as f64;
-                            o.cursor = x.head().unwrap_or(0);
-                            lock(&drives()[d]).lines[l].label = x.label();
-                            o.r = Some(x);
+                    if open_return.reader.is_none() {
+                        if let Some(reader) = Reader::open(&source) {
+                            let channel = lock(&drives()[drive_index]).lines[line_index].channel;
+                            open_return.channel = channel.min(reader.channels().saturating_sub(1));
+                            open_return.decoder = Decoder::new(reader.rate());
+                            open_return.sample_rate = reader.rate() as f64;
+                            open_return.cursor = reader.head().unwrap_or(0);
+                            lock(&drives()[drive_index]).lines[line_index].label = reader.label();
+                            open_return.reader = Some(reader);
                         }
                     }
-                    match o.r.as_ref() {
+                    match open_return.reader.as_ref() {
                         None => verdict = Some(Verdict::NoSignal),
-                        Some(x) => {
-                            if let Some(head) = x.head() {
-                                let len = x.len();
-                                let n = ((head + len - o.cursor) % len).min(len / 2);
-                                if n > 0 {
-                                    let block = x.read(o.cursor, n);
-                                    o.cursor = (o.cursor + n) % len;
-                                    if let Some(s) = block.get(o.ch) {
-                                        let words = o.dec.push(s);
-                                        o.fed += s.len() as u64;
-                                        let rms = (s.iter().map(|v| v * v).sum::<f32>() / s.len().max(1) as f32).sqrt();
-                                        lock(&drives()[d]).lines[l].rms = rms;
-                                        if let Some(w) = words.into_iter().last() {
+                        Some(reader) => {
+                            if let Some(head) = reader.head() {
+                                let ring_length = reader.len();
+                                let sample_count = ((head + ring_length - open_return.cursor) % ring_length).min(ring_length / 2);
+                                if sample_count > 0 {
+                                    let block = reader.read(open_return.cursor, sample_count);
+                                    open_return.cursor = (open_return.cursor + sample_count) % ring_length;
+                                    if let Some(samples) = block.get(open_return.channel) {
+                                        let words = open_return.decoder.push(samples);
+                                        open_return.fed += samples.len() as u64;
+                                        let rms = (samples.iter().map(|sample| sample * sample).sum::<f32>() / samples.len().max(1) as f32).sqrt();
+                                        lock(&drives()[drive_index]).lines[line_index].rms = rms;
+                                        if let Some(decoded) = words.into_iter().last() {
                                             // The word ended (fed − at) samples before now: the drive was then at that instant's label.
-                                            let ago = o.fed.saturating_sub(w.at) as f64 / o.sr;
-                                            let k = now_sample().saturating_sub((ago * SAMPLES_PER_SECOND as f64) as u64);
-                                            let drive_s = day_sample(k, 0) as f64 / SAMPLES_PER_SECOND as f64 - 1.0 / nom;
-                                            let got = secs_of(w.tc.h, w.tc.m, w.tc.s, w.tc.f, nom);
-                                            word = Some((w.user.clone(), fold(drive_s - got), w.tc.to_string(), got));
+                                            let ago = open_return.fed.saturating_sub(decoded.at) as f64 / open_return.sample_rate;
+                                            let tai_sample = now_sample().saturating_sub((ago * SAMPLES_PER_SECOND as f64) as u64);
+                                            let drive_seconds = day_sample(tai_sample, 0) as f64 / SAMPLES_PER_SECOND as f64 - 1.0 / nominal_rate;
+                                            let got = seconds_of(decoded.tc.h, decoded.tc.m, decoded.tc.s, decoded.tc.f, nominal_rate);
+                                            word = Some((decoded.user.clone(), fold(drive_seconds - got), decoded.tc.to_string(), got));
                                         }
                                     }
                                 }
@@ -328,89 +330,89 @@ fn read_loop() {
                         }
                     }
                 }
-                let mut g = lock(&drives()[d]);
-                let ln = &mut g.lines[l];
+                let mut drive = lock(&drives()[drive_index]);
+                let line = &mut drive.lines[line_index];
                 if let Some((user, delay, tc, got)) = word {
-                    if ln.last_label.is_none_or(|p| (p - got).abs() > 1e-6) { ln.moved = Some(now); }
-                    (ln.last_word, ln.last_label, ln.delay_s, ln.tc, ln.user) = (Some(now), Some(got), Some(delay), Some(tc), Some(user));
+                    if line.last_label.is_none_or(|previous| (previous - got).abs() > 1e-6) { line.moved = Some(now); }
+                    (line.last_word, line.last_label, line.delay_seconds, line.tc, line.user) = (Some(now), Some(got), Some(delay), Some(tc), Some(user));
                 }
                 if verdict.is_none() {
-                    let silent = ln.rms <= 0.0 || 20.0 * ln.rms.log10() < SILENT_DBFS;
-                    let fresh = ln.last_word.is_some_and(|t| now.duration_since(t) < Duration::from_millis(500));
+                    let silent = line.rms <= 0.0 || 20.0 * line.rms.log10() < SILENT_DBFS;
+                    let fresh = line.last_word.is_some_and(|word_time| now.duration_since(word_time) < Duration::from_millis(500));
                     verdict = Some(if fresh {
-                        let frozen = ln.moved.is_some_and(|t| now.duration_since(t) > Duration::from_secs(1));
-                        judge_word(d, ln.user.as_deref().unwrap_or(""), ln.delay_s.unwrap_or(0.0), frozen)
+                        let frozen = line.moved.is_some_and(|moved_time| now.duration_since(moved_time) > Duration::from_secs(1));
+                        judge_word(drive_index, line.user.as_deref().unwrap_or(""), line.delay_seconds.unwrap_or(0.0), frozen)
                     } else if silent {
                         Verdict::NoSignal
                     } else {
                         Verdict::NoLtc
                     });
                 }
-                let v = verdict.unwrap_or(Verdict::Off);
-                if ln.seen.is_none_or(|(s, _)| s != v) { ln.seen = Some((v, now)); }
-                let held = ln.seen.map_or(Duration::ZERO, |(_, t)| now.duration_since(t));
+                let current = verdict.unwrap_or(Verdict::Off);
+                if line.seen.is_none_or(|(seen_verdict, _)| seen_verdict != current) { line.seen = Some((current, now)); }
+                let held = line.seen.map_or(Duration::ZERO, |(_, since)| now.duration_since(since));
                 // Off, feedback and double are patches, not readings: they show at once.
-                let hold = match v { Verdict::Off | Verdict::Feedback | Verdict::Double => Duration::ZERO, Verdict::Ok => HOLD_OK, _ => HOLD_FAULT };
-                if held >= hold && ln.shown != Some(v) {
-                    if ln.shown.is_some() && v != Verdict::Off {
-                        wbs_log::info("ltc", &format!("M752D DRIVE {} LINE {}: {} ({})", d + 1, l + 1, v.word(), ln.source));
+                let hold = match current { Verdict::Off | Verdict::Feedback | Verdict::Double => Duration::ZERO, Verdict::Ok => HOLD_OK, _ => HOLD_FAULT };
+                if held >= hold && line.shown != Some(current) {
+                    if line.shown.is_some() && current != Verdict::Off {
+                        wbs_log::info("ltc", &format!("M752D DRIVE {} LINE {}: {} ({})", drive_index + 1, line_index + 1, current.word(), line.source));
                     }
-                    ln.shown = Some(v);
+                    line.shown = Some(current);
                 }
                 // ALARM OFF holds until the drive is all ok again.
-                if g.lines.iter().all(|x| matches!(x.shown, None | Some(Verdict::Off) | Some(Verdict::Ok))) { g.alarm_off = false; }
+                if drive.lines.iter().all(|line_state| matches!(line_state.shown, None | Some(Verdict::Off) | Some(Verdict::Ok))) { drive.alarm_off = false; }
             }
         }
     }
 }
 
 /// The faults of a drive now: the lines shown not ok (and patched).
-fn faults(g: &Drive) -> usize {
-    g.lines.iter().filter(|x| !matches!(x.shown, None | Some(Verdict::Off) | Some(Verdict::Ok))).count()
+fn faults(drive: &Drive) -> usize {
+    drive.lines.iter().filter(|line| !matches!(line.shown, None | Some(Verdict::Off) | Some(Verdict::Ok))).count()
 }
 
 /// GET /api/ltc "cdd". Why: the face draws the drives and the FAILURE lamps from it.
 pub fn status() -> Value {
-    let ri = RATES.iter().position(|r| r.key == RATE_KEY).unwrap_or(3);
-    let gen = Ltc::new(RATES[ri], SAMPLE_RATE);
-    let tc = gen.label_at(day_sample(now_sample(), 0)).to_string();
-    let v: Vec<Value> = drives()
+    let rate_index = RATES.iter().position(|rate| rate.key == RATE_KEY).unwrap_or(3);
+    let encoder = Ltc::new(RATES[rate_index], SAMPLE_RATE);
+    let tc = encoder.label_at(day_sample(now_sample(), 0)).to_string();
+    let drive_list: Vec<Value> = drives()
         .iter()
         .enumerate()
-        .map(|(d, m)| {
-            let g = lock(m);
-            let n = faults(&g);
+        .map(|(drive_index, drive_lock)| {
+            let drive = lock(drive_lock);
+            let fault_count = faults(&drive);
             json!({
-                "n": d + 1, "flow_id": drive_flow(d), "label": format!("LTC DRIVE {}", d + 1), "on": g.on,
-                "tc": g.on.then(|| tc.clone()), "user": signature(d).hex(),
-                "faults": n, "alarm": n > 0 && !g.alarm_off, "alarm_off": g.alarm_off,
-                "lines": g.lines.iter().enumerate().map(|(l, x)| json!({
-                    "n": l + 1, "source": x.source, "channel": x.channel, "label": x.label,
-                    "state": x.shown.unwrap_or(if x.source.is_empty() { Verdict::Off } else { Verdict::NoSignal }).word(),
-                    "delay_ms": x.delay_s.map(|s| (s * 1000.0).round()),
-                    "tc": x.tc, "user": x.user,
-                    "rms_dbfs": if x.rms > 0.0 { ((20.0 * x.rms.log10()) * 10.0).round() / 10.0 } else { -120.0 },
+                "n": drive_index + 1, "flow_id": drive_flow(drive_index), "label": format!("LTC DRIVE {}", drive_index + 1), "on": drive.on,
+                "tc": drive.on.then(|| tc.clone()), "user": signature(drive_index).hex(),
+                "faults": fault_count, "alarm": fault_count > 0 && !drive.alarm_off, "alarm_off": drive.alarm_off,
+                "lines": drive.lines.iter().enumerate().map(|(line_index, line)| json!({
+                    "n": line_index + 1, "source": line.source, "channel": line.channel, "label": line.label,
+                    "state": line.shown.unwrap_or(if line.source.is_empty() { Verdict::Off } else { Verdict::NoSignal }).word(),
+                    "delay_ms": line.delay_seconds.map(|seconds| (seconds * 1000.0).round()),
+                    "tc": line.tc, "user": line.user,
+                    "rms_dbfs": if line.rms > 0.0 { ((20.0 * line.rms.log10()) * 10.0).round() / 10.0 } else { -120.0 },
                 })).collect::<Vec<_>>(),
             })
         })
         .collect();
-    json!({"drives": v, "hold_fault_s": HOLD_FAULT.as_secs(), "late_ms": LATE_S * 1000.0})
+    json!({"drives": drive_list, "hold_fault_s": HOLD_FAULT.as_secs(), "late_ms": LATE_SECONDS * 1000.0})
 }
 
 /// POST /api/ltc {"cdd": {...}}: a drive on or off, its ALARM OFF, or the patch of one of its lines.
-pub fn post(m: &Map<String, Value>) -> Result<(), String> {
-    let d = m.get("drive").and_then(Value::as_u64).filter(|d| (1..=DRIVES as u64).contains(d)).ok_or("cdd.drive: 1 or 2")? as usize - 1;
-    let mut g = lock(&drives()[d]);
-    if let Some(v) = m.get("on") { g.on = v.as_bool().ok_or("cdd.on: true | false")?; }
-    if let Some(v) = m.get("alarm_off") { g.alarm_off = v.as_bool().ok_or("cdd.alarm_off: true | false")?; }
-    if let Some(l) = m.get("line") {
-        let l = l.as_u64().filter(|l| (1..=LINES as u64).contains(l)).ok_or("cdd.line: 1 … 16")? as usize - 1;
-        let ln = &mut g.lines[l];
-        if let Some(s) = m.get("source") { ln.source = s.as_str().ok_or("cdd.source: a flow id, or \"\"")?.to_string(); }
-        if let Some(c) = m.get("channel") { ln.channel = c.as_u64().ok_or("cdd.channel: 0 …")? as usize; }
-        ln.rev += 1;
+pub fn post(change: &Map<String, Value>) -> Result<(), String> {
+    let drive_index = change.get("drive").and_then(Value::as_u64).filter(|drive_number| (1..=DRIVES as u64).contains(drive_number)).ok_or("cdd.drive: 1 or 2")? as usize - 1;
+    let mut drive = lock(&drives()[drive_index]);
+    if let Some(value) = change.get("on") { drive.on = value.as_bool().ok_or("cdd.on: true | false")?; }
+    if let Some(value) = change.get("alarm_off") { drive.alarm_off = value.as_bool().ok_or("cdd.alarm_off: true | false")?; }
+    if let Some(line_value) = change.get("line") {
+        let line_index = line_value.as_u64().filter(|line_number| (1..=LINES as u64).contains(line_number)).ok_or("cdd.line: 1 … 16")? as usize - 1;
+        let line = &mut drive.lines[line_index];
+        if let Some(source) = change.get("source") { line.source = source.as_str().ok_or("cdd.source: a flow id, or \"\"")?.to_string(); }
+        if let Some(channel) = change.get("channel") { line.channel = channel.as_u64().ok_or("cdd.channel: 0 …")? as usize; }
+        line.revision += 1;
     }
-    drop(g);
+    drop(drive);
     save();
     Ok(())
 }
@@ -420,17 +422,17 @@ pub fn devices() -> Vec<wbs_plugin::Device> {
     drives()
         .iter()
         .enumerate()
-        .map(|(d, m)| {
-            let g = lock(m);
+        .map(|(drive_index, drive_lock)| {
+            let drive = lock(drive_lock);
             wbs_plugin::Device {
-                id: format!("cdd-{}", d + 1),
-                label: format!("M752D DRIVE {}", d + 1),
+                id: format!("cdd-{}", drive_index + 1),
+                label: format!("M752D DRIVE {}", drive_index + 1),
                 kind: "timecode-distribution".into(),
-                on: g.on,
-                writes: g.on.then(|| drive_flow(d)).into_iter().collect(),
-                reads: g.lines.iter().filter(|l| !l.source.is_empty()).map(|l| l.source.clone()).collect(),
+                on: drive.on,
+                writes: drive.on.then(|| drive_flow(drive_index)).into_iter().collect(),
+                reads: drive.lines.iter().filter(|line| !line.source.is_empty()).map(|line| line.source.clone()).collect(),
                 endpoints: vec!["/api/ltc#cdd".into()],
-                extra: json!({"faults": faults(&g), "alarm_off": g.alarm_off}),
+                extra: json!({"faults": faults(&drive), "alarm_off": drive.alarm_off}),
             }
         })
         .collect()
@@ -457,15 +459,15 @@ mod tests {
     #[test]
     fn the_signature_survives_the_decoder() {
         // A drive's words through the decoder give back its signature and its labels.
-        let r = RATES[RATES.iter().position(|r| r.key == RATE_KEY).unwrap()];
-        let mut g = Ltc::new(r, SAMPLE_RATE);
-        g.set_user(signature(1));
+        let rate = RATES[RATES.iter().position(|candidate| candidate.key == RATE_KEY).unwrap()];
+        let mut encoder = Ltc::new(rate, SAMPLE_RATE);
+        encoder.set_user(signature(1));
         let mut out = vec![0.0f64; SAMPLE_RATE as usize];
-        g.fill(3600 * SAMPLES_PER_SECOND, &mut out);
-        let mut dec = Decoder::new(SAMPLE_RATE);
-        let words = dec.push(&out.iter().map(|v| *v as f32).collect::<Vec<_>>());
+        encoder.fill(3600 * SAMPLES_PER_SECOND, &mut out);
+        let mut decoder = Decoder::new(SAMPLE_RATE);
+        let words = decoder.push(&out.iter().map(|sample| *sample as f32).collect::<Vec<_>>());
         assert!(words.len() > 20, "{} words", words.len());
-        assert!(words.iter().all(|w| w.user == "CDD54002"));
+        assert!(words.iter().all(|word| word.user == "CDD54002"));
         assert_eq!(words[5].tc.h, 1);
     }
 }
