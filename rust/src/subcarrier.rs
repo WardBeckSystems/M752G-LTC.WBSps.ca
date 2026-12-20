@@ -1,13 +1,13 @@
 // Copyright (c) 2016 Tony Kuzub, contributor and maintainer (i@like.audio). Licensed under the Apache License, Version 2.0 (http://www.apache.org/licenses/LICENSE-2.0). Ward-Beck Systems is a trademark (Ward-Beck.com - Ward-Beck.ca).
 //! SC ÷1000: the NTSC (National Television System Committee) colour subcarrier divided by 1000, a continuous sine at
-//! 3579.545454… Hz, as the mono 48 kHz MXL (Media eXchange Layer) flow `wbs-ltc-subcarrier`, its transmitter on demand.
+//! 3579.545454… hertz, as the mono 48 kilohertz MXL (Media eXchange Layer) flow `wbs-ltc-subcarrier`, its transmitter on demand.
 //!
-//! Why: the McCurdy CLK-1 master clock takes the NTSC colour subcarrier (3.579545 MHz) as its reference input. The user
+//! Why: the McCurdy CLK-1 master clock takes the NTSC colour subcarrier (3.579545 megahertz) as its reference input. The user
 //! asked for it here (user, 2026-12-19: "should be added to the LTC, but /1000 giving 3.579545 Kilohertz", "and this
 //! should be outputted so it can be multiplied"): another module takes this flow and multiplies it by 1000 to get the
 //! subcarrier back.
 //!
-//! The subcarrier is exactly 315/88 MHz, so the tone is exactly 315000/88 Hz. At 48 kHz that is 105/1408 of a cycle a
+//! The subcarrier is exactly 315/88 megahertz, so the tone is exactly 315000/88 hertz. At 48 kilohertz that is 105/1408 of a cycle a
 //! sample. The phase of each sample is worked out in whole numbers from its TAI (International Atomic Time) sample
 //! number (`phase_cycles`): it never drifts, it is continuous from one buffer to the next, and it is the same after a
 //! restart (the tone is locked to the MXL clock, as the timecode is).
@@ -32,18 +32,18 @@ use crate::{now_sample, SAMPLE_RATE, SAMPLES_PER_SECOND};
 pub const FLOW: &str = "wbs-ltc-subcarrier";
 const LABEL: &str = "SC ÷1000";
 
-/// The NTSC colour subcarrier is 315/88 MHz; divided by 1000 it is 315000/88 Hz. Why: kept as a fraction, the phase is
+/// The NTSC colour subcarrier is 315/88 megahertz; divided by 1000 it is 315000/88 hertz. Why: kept as a fraction, the phase is
 /// worked out exactly (`phase_cycles`), with no rounding that could add up over hours.
-const FREQUENCY_NUMERATOR_HZ: u128 = 315_000;
+const FREQUENCY_NUMERATOR_HERTZ: u128 = 315_000;
 const FREQUENCY_DENOMINATOR: u128 = 88;
 /// The frequency of the tone in hertz, as a decimal (3579.545454…). Why: the status and the signal path show it.
-pub const FREQUENCY_HZ: f64 = FREQUENCY_NUMERATOR_HZ as f64 / FREQUENCY_DENOMINATOR as f64;
+pub const FREQUENCY_HERTZ: f64 = FREQUENCY_NUMERATOR_HERTZ as f64 / FREQUENCY_DENOMINATOR as f64;
 
 /// The level by default, in dBFS. Why: the house line-up level (−18 dBFS), as the task asked.
 pub const DEFAULT_LEVEL_DBFS: f64 = -18.0;
 /// The levels the face offers, in dBFS. Why: the LEVEL pick on the face is a list, as the OFFSET pick is.
 pub const LEVELS_DBFS: [f64; 8] = [-40.0, -30.0, -24.0, -20.0, -18.0, -12.0, -6.0, 0.0];
-/// The lowest and highest level that `post` accepts, in dBFS. Why: the parameter registry and the API take any level
+/// The lowest and highest level that `post` accepts, in dBFS. Why: the parameter registry and the API (Application Programming Interface) take any level
 /// in this range, not only the list.
 pub const LEVEL_RANGE_DBFS: (f64, f64) = (-80.0, 0.0);
 
@@ -76,14 +76,14 @@ fn in_range(level_dbfs: f64) -> bool {
     level_dbfs.is_finite() && level_dbfs >= LEVEL_RANGE_DBFS.0 && level_dbfs <= LEVEL_RANGE_DBFS.1
 }
 
-/// Gives the phase of TAI sample `sample_number`, in cycles (0 ≤ phase < 1), at `sample_rate` Hz.
+/// Gives the phase of TAI sample `sample_number`, in cycles (0 ≤ phase < 1), at `sample_rate` hertz.
 ///
-/// Why: the phase comes from the sample number itself, in whole numbers (sample_number × 315000 mod 88 × sample_rate),
+/// Why: the phase comes from the sample number itself, in whole numbers (sample_number × 315000 modulo 88 × sample_rate),
 /// not from adding a step each sample. So it never drifts, and the next buffer goes on exactly where the last one
 /// stopped. u128: sample numbers of the TAI clock times 315000 are past the range of u64.
 pub fn phase_cycles(sample_number: u64, sample_rate: u32) -> f64 {
     let cycle_length = FREQUENCY_DENOMINATOR * u128::from(sample_rate);
-    let remainder = (u128::from(sample_number) * FREQUENCY_NUMERATOR_HZ) % cycle_length;
+    let remainder = (u128::from(sample_number) * FREQUENCY_NUMERATOR_HERTZ) % cycle_length;
     remainder as f64 / cycle_length as f64
 }
 
@@ -133,7 +133,7 @@ fn run() {
                 wbs_mxl::register_flow(made.clone());
                 flow = Some(made);
                 transmitter(true);
-                wbs_log::info("ltc", &format!("{LABEL} on ({FLOW}, {FREQUENCY_HZ:.6} Hz)"));
+                wbs_log::info("ltc", &format!("{LABEL} on ({FLOW}, {FREQUENCY_HERTZ:.6} Hz)"));
             } else if let Some(made) = flow.take() {
                 transmitter(false);
                 wbs_mxl::unregister_flow(FLOW);
@@ -163,7 +163,7 @@ pub fn status() -> Value {
     let current = *lock(state());
     json!({
         "flow_id": FLOW, "label": LABEL, "on": current.on, "level_dbfs": current.level_dbfs,
-        "frequency_hz": FREQUENCY_HZ, "levels": LEVELS_DBFS,
+        "frequency_hz": FREQUENCY_HERTZ, "levels": LEVELS_DBFS,
     })
 }
 
@@ -188,7 +188,7 @@ pub fn hop() -> wbs_plugin::path::Hop {
     let level = current.level_dbfs;
     let hop = wbs_plugin::path::Hop::new()
         .origin("generator: M752G SC ÷1000")
-        .step(format!("Generated: NTSC colour subcarrier 3.579545 MHz ÷ 1000 = 3.579545 kHz sine ({FREQUENCY_HZ:.6} Hz, phase locked to the MXL clock (PTP / TAI)), mono 48 kHz, at {level} dBFS"));
+        .step(format!("Generated: NTSC colour subcarrier 3.579545 MHz ÷ 1000 = 3.579545 kHz sine ({FREQUENCY_HERTZ:.6} Hz, phase locked to the MXL clock (PTP / TAI)), mono 48 kHz, at {level} dBFS"));
     if current.on { hop } else { hop.idle() }
 }
 
@@ -202,7 +202,7 @@ pub fn device() -> wbs_plugin::Device {
         on: current.on,
         writes: current.on.then(|| FLOW.to_string()).into_iter().collect(),
         endpoints: vec!["/api/ltc#subcarrier".into()],
-        extra: json!({"level_dbfs": current.level_dbfs, "frequency_hz": FREQUENCY_HZ}),
+        extra: json!({"level_dbfs": current.level_dbfs, "frequency_hz": FREQUENCY_HERTZ}),
         ..Default::default()
     }
 }
@@ -213,8 +213,8 @@ mod tests {
     use super::*;
 
     /// Gives the times (in seconds) of the rising zero crossings of `samples`, each found between two samples by a
-    /// straight line. Why: counting whole crossings only gives the frequency to 0.1 Hz in 10 s; the times between them
-    /// give it to far better than 0.001 Hz.
+    /// straight line. Why: counting whole crossings only gives the frequency to 0.1 hertz in 10 seconds; the times between them
+    /// give it to far better than 0.001 hertz.
     fn rising_crossings(samples: &[f32], sample_rate: u32) -> Vec<f64> {
         let mut times = Vec::new();
         for index in 1..samples.len() {
@@ -227,7 +227,7 @@ mod tests {
         times
     }
 
-    /// Makes 10 s of the tone at 48 kHz in buffers of uneven sizes, from a large TAI sample number (as the clock gives
+    /// Makes 10 seconds of the tone at 48 kilohertz in buffers of uneven sizes, from a large TAI sample number (as the clock gives
     /// today), as the writer does.
     fn ten_seconds_in_buffers(first_sample: u64) -> Vec<f32> {
         let total = SAMPLE_RATE as usize * 10;
@@ -243,10 +243,10 @@ mod tests {
         samples
     }
 
-    /// The tone is 3579.545 Hz within 0.001 Hz over 10 s at 48 kHz (user, 2026-12-19: "/1000 giving 3.579545 Kilohertz").
+    /// The tone is 3579.545 hertz within 0.001 hertz over 10 seconds at 48 kilohertz (user, 2026-12-19: "/1000 giving 3.579545 Kilohertz").
     #[test]
     fn the_tone_is_the_subcarrier_divided_by_one_thousand() {
-        assert!((FREQUENCY_HZ - 3_579_545.454_545 / 1000.0).abs() < 1e-6, "{FREQUENCY_HZ}");
+        assert!((FREQUENCY_HERTZ - 3_579_545.454_545 / 1000.0).abs() < 1e-6, "{FREQUENCY_HERTZ}");
         // About 2026-12-19 on the TAI clock, in samples: the phase arithmetic must hold at today's numbers.
         let first_sample = 1_798_000_000u64 * SAMPLES_PER_SECOND;
         let samples = ten_seconds_in_buffers(first_sample);
@@ -254,8 +254,8 @@ mod tests {
         let span = crossings.last().unwrap() - crossings.first().unwrap();
         let measured = (crossings.len() - 1) as f64 / span;
         assert!((measured - 3579.545).abs() < 0.001, "measured {measured} Hz");
-        assert!((measured - FREQUENCY_HZ).abs() < 0.0001, "measured {measured} Hz, wanted {FREQUENCY_HZ} Hz");
-        // 35795 or 35796 whole cycles in 10 s.
+        assert!((measured - FREQUENCY_HERTZ).abs() < 0.0001, "measured {measured} Hz, wanted {FREQUENCY_HERTZ} Hz");
+        // 35795 or 35796 whole cycles in 10 seconds.
         assert!((35_794..=35_796).contains(&crossings.len()), "{} crossings", crossings.len());
     }
 
@@ -269,7 +269,7 @@ mod tests {
         fill(first_sample, SAMPLE_RATE, amplitude_of(DEFAULT_LEVEL_DBFS), &mut in_one);
         assert_eq!(in_buffers, in_one);
         let amplitude = amplitude_of(DEFAULT_LEVEL_DBFS);
-        let steepest = amplitude * std::f64::consts::TAU * FREQUENCY_HZ / f64::from(SAMPLE_RATE) * 1.0001;
+        let steepest = amplitude * std::f64::consts::TAU * FREQUENCY_HERTZ / f64::from(SAMPLE_RATE) * 1.0001;
         for pair in in_buffers.windows(2) {
             assert!(f64::from((pair[1] - pair[0]).abs()) <= steepest, "a jump of {} (steepest {steepest})", pair[1] - pair[0]);
         }
