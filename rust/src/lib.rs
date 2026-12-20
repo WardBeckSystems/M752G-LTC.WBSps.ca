@@ -231,8 +231,8 @@ pub fn devices() -> Vec<wbs_plugin::Device> {
             }
         })
         .collect();
-    device_list.extend((0..skotel::N).map(skotel::device));
-    device_list.extend((0..reader::N).map(reader::device));
+    device_list.extend((0..skotel::UNITS).map(skotel::device));
+    device_list.extend((0..reader::READERS).map(reader::device));
     device_list.extend(cdd::devices());
     device_list.push(nrc::device());
     device_list.push(subcarrier::device());
