@@ -47,6 +47,9 @@ impl Plugin for LtcPlugin {
 pub fn plug() {
     wbs_plugin::register(&LtcPlugin);
     wbs_plugin::path::provide(hop);
+    wbs_plugin::shape::declare(&APP);
+    wbs_plugin::shape::declare(&NRC);
+    wbs_plugin::shape::declare(&CDD);
     wbs_plugin::params::declare(params());
     wbs_plugin::spawn_named("ltc-start", || {
         std::thread::sleep(std::time::Duration::from_secs(3));
@@ -140,5 +143,47 @@ mod tests {
             assert!(st.pointer(ptr).is_some(), "{} reads nothing at {ptr}", p.path);
             p.body(&serde_json::json!(0)).unwrap_or_else(|e| panic!("{e}"));
         }
+    }
+}
+
+/// The timecode generators, as they declare themselves (plugin/src/shape.rs): the M752G's `wbs-ltc-<rate>-<ref>`
+/// and SKOTEL flows; the M752S NRC time signal and the M752D drives have their own (the longest prefix wins).
+///
+/// Why: each application that makes MXL flows declares its name, model and domain (the SDP contract).
+static APP: wbs_plugin::shape::App = wbs_plugin::shape::App {
+    name: "LTC",
+    model: "M752G",
+    domain: wbs_plugin::shape::Domain::Timing,
+    flows: &["wbs-ltc-"],
+};
+/// The M752S NRC time signal.
+static NRC: wbs_plugin::shape::App = wbs_plugin::shape::App {
+    name: "NRC",
+    model: "M752S",
+    domain: wbs_plugin::shape::Domain::Timing,
+    flows: &[crate::nrc::FLOW],
+};
+/// The M752D clock distribution driver's drives.
+static CDD: wbs_plugin::shape::App = wbs_plugin::shape::App {
+    name: "CDD",
+    model: "M752D",
+    domain: wbs_plugin::shape::Domain::Timing,
+    flows: &["wbs-ltc-cdd-"],
+};
+
+#[cfg(test)]
+mod shape_tests {
+    /// Its flows are known by its application.
+    #[test]
+    fn it_declares_itself() {
+        for a in [&super::APP, &super::NRC, &super::CDD] {
+            wbs_plugin::shape::declare(a);
+        }
+        let of = |f: &str| wbs_plugin::shape::app_of(f).map(|a| (a.name, a.model, a.domain));
+        let t = wbs_plugin::shape::Domain::Timing;
+        assert_eq!(of(crate::ALWAYS_FLOW), Some(("LTC", "M752G", t)));
+        assert_eq!(of(crate::skotel::FLOWS[1]), Some(("LTC", "M752G", t)));
+        assert_eq!(of(crate::nrc::FLOW), Some(("NRC", "M752S", t)));
+        assert_eq!(of(&crate::cdd::drive_flow(0)), Some(("CDD", "M752D", t)));
     }
 }
