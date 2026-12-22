@@ -146,3 +146,48 @@ export function cddShape(state: unknown): string {
   const cddState = (state as { cdd?: CddState } | null)?.cdd;
   return JSON.stringify(cddState?.drives.map((drive) => [drive.on, drive.alarm_off, drive.faults, drive.lines.map((line) => [line.state, line.source, line.label])]) ?? null);
 }
+
+/** The return lines that the clocks' routing filled (flow id by "drive:line"), kept so that a line a person patched is never taken. */
+const ROUTED_KEY = 'xtm.cdd.routed.v1';
+const routedLines = (): Record<string, string> => { try { return JSON.parse(localStorage.getItem(ROUTED_KEY) ?? '{}'); } catch { return {}; } };
+/** The wanted flows last routed, so that a repeat of the same set posts nothing. */
+let lastRouted = '';
+
+/**
+ * Routes the output of each clock that is patched to a return line of the M752D (user, 2026-12-22: "all of the clocks on
+ * the screen that are ever patched, their outputs needs to be routed here for feedback"): each flow in `flowIds` takes the
+ * first free line of drive 1, then drive 2 (thirty-two lines). A line that a person patched is never taken; a line the
+ * routing filled is given back when its clock is no longer patched.
+ */
+export function routeClockReturns(flowIds: string[]): void {
+  const wanted = [...new Set(flowIds.filter(Boolean))].sort();
+  const signature = wanted.join('|');
+  const drives = (ltc.state as unknown as { cdd?: CddState } | null)?.cdd?.drives;
+  if (!ltc.online || !drives?.length || signature === lastRouted) return;
+  lastRouted = signature;
+  const routed = routedLines();
+  const posts: Record<string, unknown>[] = [];
+  const present = new Set<string>(), freed = new Set<string>();
+  for (const drive of drives) for (const line of drive.lines) if (line.source) present.add(line.source);
+  // give back what the routing filled and no clock now needs
+  for (const [place, flow] of Object.entries(routed)) {
+    if (wanted.includes(flow)) continue;
+    const [driveNumber, lineNumber] = place.split(':').map(Number);
+    if (drives[driveNumber! - 1]?.lines[lineNumber! - 1]?.source === flow) { posts.push({ drive: driveNumber, line: lineNumber, source: '', channel: 0 }); freed.add(place); }
+    delete routed[place];
+  }
+  for (const flow of wanted) {
+    if (present.has(flow)) continue;
+    outer: for (const drive of drives) for (const line of drive.lines) {
+      const place = `${drive.n}:${line.n}`;
+      // free: nothing patched, or what the routing gave back just now
+      if (line.source && !freed.has(place)) continue;
+      if (place in routed) continue;
+      routed[place] = flow;
+      posts.push({ drive: drive.n, line: line.n, source: flow, channel: 0 });
+      break outer;
+    }
+  }
+  try { localStorage.setItem(ROUTED_KEY, JSON.stringify(routed)); } catch { /* private window */ }
+  posts.forEach((cdd, order) => window.setTimeout(() => { void fetch(`${DAEMON}/api/ltc`, { method: 'POST', body: JSON.stringify({ cdd }) }).catch(() => undefined); }, order * 60));
+}
