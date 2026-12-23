@@ -1,0 +1,105 @@
+{
+  "midi_ci_version": 2,
+  "status": "draft",
+  "profile_messages": {
+    "20": "Profile Inquiry",
+    "21": "Reply to Profile Inquiry",
+    "22": "Set Profile On",
+    "23": "Set Profile Off",
+    "24": "Profile Enabled Report",
+    "25": "Profile Disabled Report"
+  },
+  "models": [
+    "M752D",
+    "M752G",
+    "M752R",
+    "M752S"
+  ],
+  "names": [
+    "Timecode Generator, TAI",
+    "Timecode Generator, 24 fps",
+    "Timecode Generator, 25 fps",
+    "Timecode Generator, 29.97 DF fps",
+    "Timecode Generator, 30 fps",
+    "Timecode Generator, 59.94 DF fps",
+    "Timecode Generator, 60 fps",
+    "Timecode Generator, 100 fps",
+    "Timecode Generator, SKOTEL",
+    "Timecode Reader",
+    "Clock Distribution Driver",
+    "NRC Time Signal"
+  ],
+  "devices": [
+    {
+      "plugin": "ltc",
+      "bucket": "TIMING",
+      "bucket_identifier": 13,
+      "profile_identifier": [
+        "7D",
+        "00",
+        "00",
+        "0D",
+        "01"
+      ],
+      "resources": [
+        "ResourceList",
+        "DeviceInfo",
+        "State"
+      ],
+      "parameters": [
+        {
+          "path": "ltc/N/computer/active",
+          "kind": "bool"
+        },
+        {
+          "path": "ltc/N/offset/active",
+          "kind": "bool"
+        },
+        {
+          "path": "ltc/N/tai/active",
+          "kind": "bool"
+        },
+        {
+          "path": "ltc/N/utc/active",
+          "kind": "bool"
+        },
+        {
+          "path": "ltc/29df/computer/active",
+          "kind": "bool"
+        },
+        {
+          "path": "ltc/29df/offset/active",
+          "kind": "bool"
+        },
+        {
+          "path": "ltc/29df/utc/active",
+          "kind": "bool"
+        },
+        {
+          "path": "ltc/59df/computer/active",
+          "kind": "bool"
+        },
+        {
+          "path": "ltc/59df/offset/active",
+          "kind": "bool"
+        },
+        {
+          "path": "ltc/59df/utc/active",
+          "kind": "bool"
+        },
+        {
+          "path": "ltc/subcarrier/level",
+          "kind": "number",
+          "min": -80.0,
+          "max": 0.0,
+          "step": 0.5,
+          "unit": "dB"
+        },
+        {
+          "path": "ltc/subcarrier/on",
+          "kind": "bool"
+        }
+      ]
+    }
+  ]
+}
