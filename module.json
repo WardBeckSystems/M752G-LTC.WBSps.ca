@@ -182,7 +182,7 @@
       "model": "M752R",
       "name": "Timecode Reader",
       "does": "READS AND COMPARES TWO TIMECODES",
-      "view": "ltc",
+      "view": "tcreaders",
       "archive": null,
       "from": "M752",
       "core": { "repo": "WardBeckSystems/M752G-LTC.WBSps.ca", "path": "rust/src", "crate": "wbs-ltc" },

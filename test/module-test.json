@@ -1,6 +1,7 @@
 {
   "views": [
-    {"view": "ltc", "minModules": 10, "models": ["M752G", "M752R"], "selectors": {".ltc-mod[data-ltc]": 7, ".mxl-clk": 1, ".sk-mod": 1, ".tcr-mod": 1}, "goldenText": false}
+    {"view": "ltc", "minModules": 10, "models": ["M752G"], "selectors": {".ltc-mod[data-ltc]": 7, ".mxl-clk": 1, ".sk-mod": 1}, "goldenText": false},
+    {"view": "tcreaders", "minModules": 5, "models": ["M752R"], "selectors": {".tcr-mod": 5, ".tcr-mod[data-tcr-single]": 4}, "goldenText": false}
   ],
   "rust": {"crates": ["wbs-ltc"]},
   "api": [
