@@ -31,7 +31,7 @@
  * localStorage keeps what is set, held and running, so that it comes back after a reload.
  */
 
-import { label, daySecOf, type Rate } from './ltc';
+import { label, daySecondsOf, type Rate } from './ltc';
 import { tapBase } from '../../src/core/tap-base';
 
 /** The MODE knob: LINE, DROP FRAME, COLOR TIME. Why: the knob, the rate and the Tap use these names. */
@@ -236,7 +236,7 @@ export function wireSkotel(root: HTMLElement, redraw: () => void): void {
     const unit = +(moduleOf(control).dataset.skUnit ?? 0), state = STATES[unit]!;
     const rate = rateOf(state.mode);
     switch (control.dataset.sk) {
-      case 'set': state.from = daySecOf(rate, wheelsTc(state)); state.at = Date.now(); break;
+      case 'set': state.from = daySecondsOf(rate, wheelsTc(state)); state.at = Date.now(); break;
       case 'run': state.from = now(state); state.at = Date.now(); state.run = !state.run; break;
       case 'mode': state.from = now(state); state.at = Date.now(); state.mode = MODES[(MODES.indexOf(state.mode) + 1) % MODES.length]!; break;
       case 'show': state.show = SHOWS[(SHOWS.indexOf(state.show) + 1) % SHOWS.length]!; break;

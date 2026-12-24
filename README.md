@@ -324,7 +324,7 @@ Crate [`wbs-ltc`](https://github.com/WardBeckSystems/M752G-LTC.WBSps.ca/tree/mai
 | `const separatorOf` | [web/timecode.ts](web/timecode.ts) | Gives the mark before the frames: ';' for drop frame, '.' at 100 frames per second, else ':'. |
 | `const tcText` | [web/timecode.ts](web/timecode.ts) | Gives `HH:MM:SS:FF` of a reader with the correct mark before the frames. |
 | `label(rate, daySeconds)` | [web/timecode.ts](web/timecode.ts) | Gives the label of the instant `daySeconds` seconds after midnight (the ltc::label of the Tap). |
-| `daySecOf(rate, tc)` | [web/timecode.ts](web/timecode.ts) | Gives the seconds after midnight of a label (for drop frame, without the skipped labels). |
+| `daySecondsOf(rate, tc)` | [web/timecode.ts](web/timecode.ts) | Gives the seconds after midnight of a label (for drop frame, without the skipped labels). |
 | `offsetText(seconds)` | [web/timecode.ts](web/timecode.ts) | Gives an offset as text: "+05:30", "-03:30", "±00:00" (the offset_text of the Tap). |
 
 </details>

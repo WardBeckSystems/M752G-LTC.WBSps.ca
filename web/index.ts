@@ -42,7 +42,7 @@
 import { patchRack } from '../../src/modules/rack-patch';
 import { shownFrames, drawWhenShown } from '../../src/modules/visible-loop';
 import { setDotName, dotNameSvg, type DotColour } from '../../src/views/xtm/lib/dot-name';
-import { ltc, label, offsetText, RATES, REFS, type Rate, type Ref } from './ltc';
+import { ltc, label, offsetText, RATES, REFERENCES, type Rate, type Reference } from './ltc';
 import { racks } from '../../src/audio/engine/racks';
 import { tcrHtml, paintTcr, runTcr, tcrExtra } from './TCR';
 import { boardSource } from '../../src/modules/board-parts';
@@ -68,12 +68,12 @@ let armedAt = 0;
 /** The time for the second push of LISTEN, in milliseconds. Why: an old warning must not let a later push play. */
 const ARM_MILLISECONDS = 6000;
 /** Gives the number of a generator for the speaker (after the TCG and pulse ids of the M4000). Why: the speaker knows which one plays. */
-const speakerId = (key: string, reference: Ref) => 200 + RATES.findIndex((rate) => rate.key === key) * 3 + REFS.indexOf(reference);
+const speakerId = (key: string, reference: Reference) => 200 + RATES.findIndex((rate) => rate.key === key) * 3 + REFERENCES.indexOf(reference);
 
 /** The legend of each reference. Why: the legends, tooltips and labels use it. */
-const NAMES: Record<Ref, string> = { utc: 'UTC', computer: 'COMPUTER TIME', offset: 'OFFSET', tai: 'TAI' };
+const NAMES: Record<Reference, string> = { utc: 'UTC', computer: 'COMPUTER TIME', offset: 'OFFSET', tai: 'TAI' };
 /** The colour of each reference (user, 2026-12-06: "three different colours time codes"). Why: the frame screen shows it. */
-const INK: Record<Ref, DotColour> = { utc: 'green', computer: 'blue', offset: 'yellow', tai: 'green' };
+const INK: Record<Reference, DotColour> = { utc: 'green', computer: 'blue', offset: 'yellow', tai: 'green' };
 /** The model number on each generator. Why: one model for all rates (user, 2026-12-17); the foot tells the rate. */
 const MODEL = 'M752G';
 /** Gives the model and the rate ("M752G 25"). Why: the tooltips and the screen reader must tell the seven apart. */
@@ -90,7 +90,7 @@ function offsetPick(rate: Rate): string {
 }
 
 /** Gives the HTML of one generator: legend, lamp, OFFSET pick, LISTEN and RUN. Why: each TCG module has three. */
-function generatorHtml(rate: Rate, reference: Ref): string {
+function generatorHtml(rate: Rate, reference: Reference): string {
   const flow = `wbs-ltc-${rate.key}-${reference}`;
   const lamp = reference === 'utc' ? `<i class="ir-led ir-led-green ltc-lock" data-ltc-lock="${rate.key}" title="NTP synchronized: the UTC second is the 1PPS"></i>` : '';
   return `<div class="wbs-mod-grp ltc-gen" title="${escapeHtml(`${tag(rate)} ${NAMES[reference]}: transmits ${flow} (mono, 48 kHz)`)}">
@@ -102,7 +102,7 @@ function generatorHtml(rate: Rate, reference: Ref): string {
 }
 
 /** Tells if a generator always runs: TC100 UTC and TC100 TAI (International Atomic Time) (user, 2026-12-06: "TC100UTC must always be on … it cannot be shut off"). Why: its RUN key is disabled. */
-const always = (key: string, reference: Ref) => key === '100' && (reference === 'utc' || reference === 'tai');
+const always = (key: string, reference: Reference) => key === '100' && (reference === 'utc' || reference === 'tai');
 
 /** Gives the HTML of one TCG module (one rate). Why: the rack has one module for each rate. */
 function moduleHtml(rate: Rate): string {
@@ -112,7 +112,7 @@ function moduleHtml(rate: Rate): string {
          on all tcg at the top shall be the last two digits ONLY"; earlier "just show the trailing number change"):
          UTC first, then COMPUTER TIME, then OFFSET, in its colour; the three under it RUN keys -->
     <div class="ltc-big" data-ltc-big="${rate.key}"><span class="dm-name ltc-div" data-ltc-div="FF" title="FF"></span></div>
-    ${REFS.map((reference) => generatorHtml(rate, reference)).join('')}
+    ${REFERENCES.map((reference) => generatorHtml(rate, reference)).join('')}
     <div class="wbs-mod-does">SMPTE LTC / GEN ${rate.name}${rate.drop ? '' : ' FPS'}</div>
   </section>`;
 }
@@ -179,7 +179,7 @@ export class LtcView {
       if (listenKey) { this.listen(listenKey.dataset.ltcListen!); return; }
       const runKey = (clickEvent.target as HTMLElement).closest<HTMLButtonElement>('button[data-ltc-start]');
       if (!runKey || runKey.disabled) return;
-      const [key, reference] = runKey.dataset.ltcStart!.split(':') as [string, Ref];
+      const [key, reference] = runKey.dataset.ltcStart!.split(':') as [string, Reference];
       void ltc.setActive(key, reference, !ltc.active(key, reference));
     });
     // Lazy: the screens run only while the rack shows. A screen is drawn again only when its label changed.
@@ -189,7 +189,7 @@ export class LtcView {
 
   /** LISTEN: the first push shows the warning, the second plays. On the generator that plays, it stops. Why: LTC is loud. */
   private listen(id: string): void {
-    const [key, reference] = id.split(':') as [string, Ref];
+    const [key, reference] = id.split(':') as [string, Reference];
     const generatorNumber = speakerId(key, reference), rate = RATES.find((candidate) => candidate.key === key)!;
     if (speaker.playing === generatorNumber) { speaker.stop(); armed = ''; return; }
     if (armed === id && performance.now() - armedAt < ARM_MILLISECONDS) {
@@ -235,7 +235,7 @@ export class LtcView {
     const ntp = !!ltc.state?.ntp.synchronized;
     for (const rate of RATES) {
       // Only a generator that runs shows its timecode (user, 2026-12-06: "only the started ones should count").
-      const reference = REFS.find((candidate) => ltc.active(rate.key, candidate) || (always(rate.key, candidate) && ltc.online));
+      const reference = REFERENCES.find((candidate) => ltc.active(rate.key, candidate) || (always(rate.key, candidate) && ltc.online));
       const divs = this.rackElement.querySelectorAll(`[data-ltc-big="${rate.key}"] [data-ltc-div]`);
       const frames = reference ? label(rate, (((now + ltc.shift(rate.key, reference)) % 86400) + 86400) % 86400).slice(-2) : '';
       divs.forEach((element) => showFrame(element, rate, frames, reference ? INK[reference] : 'green'));

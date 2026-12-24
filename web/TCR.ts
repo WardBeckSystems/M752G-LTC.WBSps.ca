@@ -29,7 +29,7 @@
 import { racks } from '../../src/audio/engine/racks';
 import type { Extra } from '../../src/modules/board-parts';
 import { setDotName } from '../../src/views/xtm/lib/dot-name';
-import { ltc, tcText, tcSplitHtml, paintTcSplit, RATES, label, daySecOf, readerOf, compareText, type Rate } from './ltc';
+import { ltc, tcText, tcSplitHtml, paintTcSplit, RATES, label, daySecondsOf, readerOf, compareText, type Rate } from './ltc';
 
 /** Escapes text for HTML (HyperText Markup Language). Why: flow labels go into innerHTML. */
 const escapeHtml = (value: unknown) => String(value ?? '').replace(/[&<>"]/g, (character) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[character]!));
@@ -149,7 +149,7 @@ function anchorOf(root: Element, readerIndex: number): void {
   const reader = readerOf(ltc.state, readerIndex), on = !!reader?.locked;
   const rate = RATES.find((candidate) => candidate.name === reader?.rate);
   if (on && rate && reader?.tc) {
-    const seconds = daySecOf(rate, reader.tc), now = performance.now(), anchor = anchors[readerIndex];
+    const seconds = daySecondsOf(rate, reader.tc), now = performance.now(), anchor = anchors[readerIndex];
     const guess = anchor && anchor.rate === rate ? anchor.seconds + (now - anchor.at) / 1000 : NaN;
     if (!(Math.abs(guess - seconds) < (2 * rate.den) / rate.num)) anchors[readerIndex] = { rate, seconds, at: now };
   } else {

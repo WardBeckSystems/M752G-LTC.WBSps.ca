@@ -61,7 +61,7 @@ export function label(rate: Rate, daySeconds: number): string {
  *
  * Why: M752R and the SKOTEL count on from a label that they read or that the user set.
  */
-export function daySecOf(rate: Rate, tc: string): number {
+export function daySecondsOf(rate: Rate, tc: string): number {
   const [hours = 0, minutes = 0, seconds = 0, frames = 0] = tc.split(/[:;.]/).map(Number);
   const fps = Math.ceil(rate.num / rate.den), totalMinutes = hours * 60 + minutes;
   let frameCount = (hours * 3600 + minutes * 60 + seconds) * fps + frames;

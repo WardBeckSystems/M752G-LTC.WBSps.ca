@@ -18,7 +18,7 @@ import { nrcShape } from './NRC';
 import { ShownTimer } from '../../src/modules/visible-loop';
 import { tapBase } from '../../src/core/tap-base';
 
-export { RATES, separatorOf, tcText, label, daySecOf, offsetText, type Rate } from './timecode';
+export { RATES, separatorOf, tcText, label, daySecondsOf, offsetText, type Rate } from './timecode';
 export { tcSplitHtml, paintTcSplit } from './tc-split';
 
 /** The address of the Tap. Why: the poll and the POSTs go to the same Tap. */
@@ -28,9 +28,9 @@ const DAEMON = tapBase();
  * A reference of a generator. 'tai' is TC100 on TAI (International Atomic Time) only (the generator of the MXL (Media
  * eXchange Layer) module). Why: the API (Application Programming Interface) names it so.
  */
-export type Ref = 'utc' | 'computer' | 'offset' | 'tai';
+export type Reference = 'utc' | 'computer' | 'offset' | 'tai';
 /** One generator in GET /api/ltc. Why: the face shows its state and its RUN key. */
-export interface LtcGenerator { ref: Ref; flow_id: string; label: string; tc: string; shift_s: number; locked: boolean; active: boolean }
+export interface LtcGenerator { ref: Reference; flow_id: string; label: string; tc: string; shift_s: number; locked: boolean; active: boolean }
 /** One rate in GET /api/ltc, with its generators. Why: each M752G shows one rate. */
 export interface LtcRate { key: string; model: string; fps: number; name: string; drop: boolean; offset_s: number; gens: LtcGenerator[] }
 /** One M752R reader in GET /api/ltc (reader.rs in the Tap). Why: M752R and its pop-out page show it. */
@@ -82,7 +82,7 @@ export interface SubcarrierState { flow_id: string; label: string; on: boolean; 
 const subcarrierShape = (state: LtcState | null) => JSON.stringify(state?.subcarrier ? [state.subcarrier.on, state.subcarrier.level_dbfs] : null);
 
 /** The three references of each rate, in the order of the modules. Why: the face draws one generator for each. */
-export const REFS: Ref[] = ['utc', 'computer', 'offset'];
+export const REFERENCES: Reference[] = ['utc', 'computer', 'offset'];
 
 /**
  * The poll of the Tap and its last reply, and the POSTs of the face.
@@ -133,14 +133,14 @@ class Ltc {
    *
    * Why: the screens calculate the label from it. Before the Tap answers, COMPUTER is the zone of this browser.
    */
-  shift(rateKey: string, reference: Ref): number {
+  shift(rateKey: string, reference: Reference): number {
     const generator = this.state?.rates.find((rate) => rate.key === rateKey)?.gens.find((candidate) => candidate.ref === reference);
     if (generator) return generator.shift_s;
     return reference === 'computer' ? -new Date().getTimezoneOffset() * 60 : 0;
   }
 
   /** Tells if this generator runs (its RUN is on). Why: the RUN key and the screens show it. */
-  active(rateKey: string, reference: Ref): boolean {
+  active(rateKey: string, reference: Reference): boolean {
     return !!this.state?.rates.find((rate) => rate.key === rateKey)?.gens.find((candidate) => candidate.ref === reference)?.active;
   }
 
@@ -149,7 +149,7 @@ class Ltc {
    *
    * Why: the RUN key calls it. The key changes at once; the reply of the Tap then gives the true state.
    */
-  async setActive(rateKey: string, reference: Ref, on: boolean): Promise<void> {
+  async setActive(rateKey: string, reference: Reference, on: boolean): Promise<void> {
     const generator = this.state?.rates.find((rate) => rate.key === rateKey)?.gens.find((candidate) => candidate.ref === reference);
     if (generator) generator.active = on;
     this.emit();
