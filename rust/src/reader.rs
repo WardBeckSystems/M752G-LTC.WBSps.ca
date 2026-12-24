@@ -12,7 +12,8 @@
 //! - The status gives the label of the last word, its rate (the highest frame label heard + the drop-frame flag),
 //!   the colour frame, the user bits, the binary group flags, the parity, the 80 bits, and the rate of the bit cells.
 //! - A reader is locked while a word came in the last 250 milliseconds.
-//! - "reader" and "reader2" each have their own thread and their own file (ltc-reader.json, ltc-reader-2.json).
+//! - "reader" … "reader6" each have their own thread and their own file (ltc-reader.json, ltc-reader-2.json …). The
+//!   first two are the M752R with the compare; the other four are the single-input M752R modules.
 //! - "compare" is the timecode of the second reader minus the first, at the same instant. Each word is placed where
 //!   it ended in its own samples (the sample count of the decoder, not the time of the poll). Thus the offset is
 //!   correct to about one sample, not to one poll.
@@ -55,7 +56,12 @@ struct State {
 }
 
 /// The number of M752R receivers. Why: the user asked for a second receiver (2026-12-10).
-pub const READERS: usize = 2;
+pub const READERS: usize = 6;
+
+/// Gives the name of `reader_index` on the wire: "reader", "reader2" … "reader6". Why: GET and POST /api/ltc use it.
+pub fn key_name(reader_index: usize) -> String {
+    if reader_index == 0 { "reader".to_string() } else { format!("reader{}", reader_index + 1) }
+}
 
 /// Gives the state of `reader_index`. The first call reads the saved sources. Why: one state for each reader.
 fn state(reader_index: usize) -> &'static Mutex<State> {
@@ -223,7 +229,7 @@ pub fn device(reader_index: usize) -> wbs_plugin::Device {
         kind: "timecode-reader".into(),
         on: locked,
         reads: (!state.source.is_empty()).then(|| state.source.clone()).into_iter().collect(),
-        endpoints: vec![format!("/api/ltc#{}", if reader_index == 0 { "reader".to_string() } else { format!("reader{}", reader_index + 1) })],
+        endpoints: vec![format!("/api/ltc#{}", key_name(reader_index))],
         extra: json!({"channel": state.channel, "tc": state.last.as_ref().map(|word| word.tc.to_string()), "words": state.words}),
         ..Default::default()
     }

@@ -323,20 +323,21 @@ pub fn post(request: &Map<String, Value>) -> Result<Value, String> {
     }
     let mut tcg = false;
     for (unit, key_name) in ["skotel", "skotel2"].iter().enumerate() {
-        if let Some(change) = request.get(*key_name) {
+        if let Some(change) = request.get(&key_name[..]) {
             skotel::post(unit, change.as_object().ok_or(format!("{key_name}: {{power, run, mode, from_s, show, zone_min}}"))?)?;
             tcg = true;
         }
     }
-    if tcg && !request.contains_key("key") && !request.contains_key("reader") && !request.contains_key("reader2") {
+    let names_a_reader = (0..reader::READERS).any(|reader_index| request.contains_key(&reader::key_name(reader_index)));
+    if tcg && !request.contains_key("key") && !names_a_reader {
         return Ok(status());
     }
-    for (reader_index, key_name) in ["reader", "reader2"].iter().enumerate() {
-        if let Some(change) = request.get(*key_name) {
+    for (reader_index, key_name) in (0..reader::READERS).map(reader::key_name).enumerate() {
+        if let Some(change) = request.get(&key_name[..]) {
             reader::post(reader_index, change.as_object().ok_or(format!("{key_name}: {{source, channel}}"))?)?;
         }
     }
-    if (request.contains_key("reader") || request.contains_key("reader2")) && !request.contains_key("key") {
+    if names_a_reader && !request.contains_key("key") {
         return Ok(status());
     }
     let key = request.get("key").and_then(Value::as_str).ok_or("key: one of 24, 25, 29df, 30, 59df, 60, 100")?;
@@ -390,14 +391,14 @@ mod tests {
 #[cfg(test)]
 mod devices {
     #[test]
-    fn every_generator_the_skotel_and_two_readers() {
+    fn every_generator_the_skotel_and_the_readers() {
         let device_list = super::devices();
         let mut want: Vec<String> = Vec::new();
         for rate in super::RATES.iter() {
             want.extend(super::REFERENCES.iter().map(|reference| format!("ltc-{}-{reference}", rate.key)));
         }
         want.push(format!("ltc-{}-tai", super::RATES[super::TAI_RATE].key));
-        want.extend(["ltc-skotel".to_string(), "ltc-skotel-2".into(), "tc-r1".into(), "tc-r2".into(), "cdd-1".into(), "cdd-2".into(), "ltc-nrc".into(), "ltc-subcarrier".into()]);
+        want.extend(["ltc-skotel".to_string(), "ltc-skotel-2".into(), "tc-r1".into(), "tc-r2".into(), "tc-r3".into(), "tc-r4".into(), "tc-r5".into(), "tc-r6".into(), "cdd-1".into(), "cdd-2".into(), "ltc-nrc".into(), "ltc-subcarrier".into()]);
         assert_eq!(device_list.iter().map(|device| device.id.clone()).collect::<Vec<_>>(), want);
         assert_eq!(device_list[0].kind, "timecode-generator");
         assert_eq!(device_list[device_list.len() - 5].kind, "timecode-reader");

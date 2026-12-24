@@ -43,8 +43,10 @@ export interface LtcReader {
 }
 /** The comparison of the two readers in GET /api/ltc (reader.rs compare). Why: M752R shows the OFFSET 2 - 1. */
 export interface LtcCompare { locked: boolean; a: boolean; b: boolean; offset_s?: number; offset_frames?: number; fps?: number }
-/** Gives reader 0 or reader 1 of a state. Why: the two readers have different keys in the reply. */
-export const readerOf = (state: LtcState | null | undefined, readerIndex: number): LtcReader | undefined => (readerIndex ? state?.reader2 : state?.reader);
+/** Gives the source and label of each single-input reader. Why: the rack is drawn again when a pick changes. */
+const singleShape = (state: LtcState) => [2, 3, 4, 5].map((readerIndex) => [readerOf(state, readerIndex)?.source, readerOf(state, readerIndex)?.label]);
+/** Gives one reader of a state. Why: the two readers have different keys in the reply. */
+export const readerOf = (state: LtcState | null | undefined, readerIndex: number): LtcReader | undefined => (readerIndex ? state?.[`reader${readerIndex + 1}` as 'reader2'] : state?.reader);
 /**
  * Gives an offset as text: frames to two places, and milliseconds. Without lock, it tells which reader is missing.
  *
@@ -62,6 +64,11 @@ export interface LtcState {
   reader?: LtcReader;
   /** The second receiver of M752R (user, 2026-12-10: "a second receiver and an offset calculated"). */
   reader2?: LtcReader;
+  /** The receivers of the four single-input M752R modules. */
+  reader3?: LtcReader;
+  reader4?: LtcReader;
+  reader5?: LtcReader;
+  reader6?: LtcReader;
   /** reader2 − reader at the same instant, from the end of each word in its own samples (reader.rs compare). */
   compare?: LtcCompare;
   ntp: { synchronized: boolean; pps: boolean };
@@ -115,9 +122,9 @@ class Ltc {
     this.busy = true;
     try {
       const reply = (await (await fetch(`${DAEMON}/api/ltc`, { cache: 'no-store' })).json()) as LtcState;
-      const shape = JSON.stringify([reply.offsets?.length, reply.rates?.map((rate) => [rate.offset_s, rate.gens.map((generator) => generator.active)]), reply.ntp, this.online, reply.reader?.source, reply.reader?.label, reply.reader2?.source, reply.reader2?.label, cddShape(reply), nrcShape(reply), subcarrierShape(reply)]);
+      const shape = JSON.stringify([reply.offsets?.length, reply.rates?.map((rate) => [rate.offset_s, rate.gens.map((generator) => generator.active)]), reply.ntp, this.online, reply.reader?.source, reply.reader?.label, reply.reader2?.source, reply.reader2?.label, singleShape(reply), cddShape(reply), nrcShape(reply), subcarrierShape(reply)]);
       this.stamp++;
-      const was = this.state ? JSON.stringify([this.state.offsets?.length, this.state.rates?.map((rate) => [rate.offset_s, rate.gens.map((generator) => generator.active)]), this.state.ntp, true, this.state.reader?.source, this.state.reader?.label, this.state.reader2?.source, this.state.reader2?.label, cddShape(this.state), nrcShape(this.state), subcarrierShape(this.state)]) : '';
+      const was = this.state ? JSON.stringify([this.state.offsets?.length, this.state.rates?.map((rate) => [rate.offset_s, rate.gens.map((generator) => generator.active)]), this.state.ntp, true, this.state.reader?.source, this.state.reader?.label, this.state.reader2?.source, this.state.reader2?.label, singleShape(this.state), cddShape(this.state), nrcShape(this.state), subcarrierShape(this.state)]) : '';
       this.state = reply;
       this.online = true;
       if (shape !== was) this.emit();
@@ -165,7 +172,7 @@ class Ltc {
     const reader = readerOf(this.state, readerIndex);
     if (reader) reader.source = source;
     try {
-      const reply = await (await fetch(`${DAEMON}/api/ltc`, { method: 'POST', body: JSON.stringify({ [readerIndex ? 'reader2' : 'reader']: { source, channel: 0 } }) })).json();
+      const reply = await (await fetch(`${DAEMON}/api/ltc`, { method: 'POST', body: JSON.stringify({ [readerIndex ? `reader${readerIndex + 1}` : 'reader']: { source, channel: 0 } }) })).json();
       if (reply?.rates) this.state = reply;
     } catch { /* The next poll gives the state. */ }
     this.emit();

@@ -93,7 +93,7 @@ function paintBits(svg: Element | null, bits: string): void {
  * prediction sets a new anchor. The illustrations (the bits, the scope) change one time each second: ten words of
  * the same are good.
  */
-const anchors: ({ rate: Rate; seconds: number; at: number } | null)[] = [null, null];
+const anchors: ({ rate: Rate; seconds: number; at: number } | null)[] = [null, null, null, null, null, null];
 /** The raw audio on the circuit board of TC-R (hold the model number): what receiver 1 hears. */
 export const tcrExtra = (): Extra => ({
   parts: () => ({ circuit: `<div class="tcr-mod tcr-weeds"><div class="ir-deep-graph"><b>AUDIO</b><em>THE LAST 480 SAMPLES</em></div>
@@ -123,9 +123,9 @@ export function tcrHtml(): string {
   return `<section class="wbs-mod ltc-mod tcr-mod" aria-label="M752R Timecode Reader" title="M752R: reads SMPTE LTC from any flow and shows the bits of each word">
     <div class="wbs-mod-top"><span>WBS</span><i class="wbs-screw"></i><span>M752R</span></div>
     <div class="wbs-mod-grp tcr-grp"><div class="ltc-legend">RECEIVER</div>${pick()}</div>
-    <div class="wbs-mod-grp tcr-grp"><div class="ltc-legend">TIMECODE</div>${tcSplitHtml('data-tcr="tc"')}
+    <div class="wbs-mod-grp tcr-grp"><div class="ltc-legend">TIMECODE</div>${tcSplitHtml('data-tcr-screen="0"')}
       <div class="tcr-lamps">${lamp('lock', 'LOCK', 'a word read in the last quarter second')}${lamp('drop', 'DF', 'drop frame (bit 10)')}${lamp('colour', 'CF', 'colour frame (bit 11)')}${lamp('parity', 'PAR', 'an even number of zeros: the phase correction bit right')}</div></div>
-    <div class="wbs-mod-grp tcr-grp"><div class="ltc-legend">RECEIVER 2</div>${pick(1)}${tcSplitHtml('data-tcr="tc2"')}
+    <div class="wbs-mod-grp tcr-grp"><div class="ltc-legend">RECEIVER 2</div>${pick(1)}${tcSplitHtml('data-tcr-screen="1"')}
       <div class="tcr-lamps">${lamp('lock2', 'LOCK', 'receiver 2: a word read in the last quarter second')}</div>
       <div class="ltc-legend">OFFSET  2 - 1</div><span class="dm-name" data-tcr="off" style="--dm-cols:8" title="receiver 2 less receiver 1, frames at receiver 1's rate"></span><span class="dm-name" data-tcr="offms" style="--dm-cols:9" title="the same in milliseconds"></span></div>
     <div class="wbs-mod-grp tcr-grp"><div class="ltc-legend">RATE</div><span class="dm-name" data-tcr="rate" style="--dm-cols:8"></span>
@@ -137,8 +137,6 @@ export function tcrHtml(): string {
   </section>`;
 }
 
-/** The screen key of each receiver. Why: receiver 1 and receiver 2 have their own timecode screens. */
-const TC_KEY = ['tc', 'tc2'];
 /**
  * Sets the anchor of receiver `readerIndex` from the last read. A read more than two frames from the prediction sets a new
  * anchor. Without lock, it shows the last label in red.
@@ -154,7 +152,7 @@ function anchorOf(root: Element, readerIndex: number): void {
     if (!(Math.abs(guess - seconds) < (2 * rate.den) / rate.num)) anchors[readerIndex] = { rate, seconds, at: now };
   } else {
     anchors[readerIndex] = null;
-    paintTcSplit(root.querySelector(`[data-tcr="${TC_KEY[readerIndex]}"]`), reader?.tc ? tcText(reader.tc, parseFloat(reader.rate ?? '') || 0, !!reader.drop) : '--:--:--:--', 'red');
+    paintTcSplit(root.querySelector(`[data-tcr-screen="${readerIndex}"]`), reader?.tc ? tcText(reader.tc, parseFloat(reader.rate ?? '') || 0, !!reader.drop) : '--:--:--:--', 'red');
   }
 }
 
@@ -186,6 +184,36 @@ export function runTcr(root: Element): void {
   anchors.forEach((anchor, readerIndex) => {
     if (!anchor) return;
     const seconds = anchor.seconds + (performance.now() - anchor.at) / 1000;
-    paintTcSplit(root.querySelector(`[data-tcr="${TC_KEY[readerIndex]}"]`), label(anchor.rate, ((seconds % 86400) + 86400) % 86400), 'green');
+    paintTcSplit(root.querySelector(`[data-tcr-screen="${readerIndex}"]`), label(anchor.rate, ((seconds % 86400) + 86400) % 86400), 'green');
+  });
+}
+
+/** Gives the single-input M752R of receiver `readerIndex` (2 … 5): one pick, its timecode, its rate and its bits. */
+export function singleReaderHtml(readerIndex: number): string {
+  const number = readerIndex - 1;
+  return `<section class="wbs-mod ltc-mod tcr-mod" data-tcr-single="${readerIndex}" aria-label="M752R Timecode Reader ${number}" title="M752R: reads SMPTE LTC from any flow">
+    <div class="wbs-mod-top"><span>WBS</span><i class="wbs-screw"></i><span>M752R</span></div>
+    <div class="wbs-mod-grp tcr-grp"><div class="ltc-legend">RECEIVER</div>${pick(readerIndex)}</div>
+    <div class="wbs-mod-grp tcr-grp"><div class="ltc-legend">TIMECODE</div>${tcSplitHtml(`data-tcr-screen="${readerIndex}"`)}
+      <div class="tcr-lamps">${lamp('lock', 'LOCK', 'a word read in the last quarter second')}${lamp('drop', 'DF', 'drop frame (bit 10)')}${lamp('colour', 'CF', 'colour frame (bit 11)')}${lamp('parity', 'PAR', 'an even number of zeros: the phase correction bit right')}</div></div>
+    <div class="wbs-mod-grp tcr-grp"><div class="ltc-legend">RATE</div><span class="dm-name" data-tcr="rate" style="--dm-cols:8"></span>
+      <div class="ltc-legend">USER BITS</div><span class="dm-name" data-tcr="user" style="--dm-cols:8"></span></div>
+    <div class="wbs-mod-grp tcr-grp"><div class="ltc-legend">BITS</div>${bitsSvg()}</div>
+    <div class="wbs-mod-does">Timecode Reader ${number}</div>
+  </section>`;
+}
+
+/** Draws what each single-input M752R read. Why: readers.ts calls it when a new reply of the Tap comes. */
+export function paintSingleReaders(root: Element): void {
+  root.querySelectorAll<HTMLElement>('[data-tcr-single]').forEach((module) => {
+    const readerIndex = Number(module.dataset.tcrSingle);
+    const reader = readerOf(ltc.state, readerIndex), on = !!reader?.locked;
+    anchorOf(module, readerIndex);
+    const old = ltc.online && !reader;
+    setDotName(module.querySelector('[data-tcr="rate"]'), old ? 'OLD TAP' : reader?.rate ?? (reader?.source ? 'NO LTC' : '-'), 8, old ? 'yellow' : 'green');
+    setDotName(module.querySelector('[data-tcr="user"]'), reader?.user ?? '--------', 8, 'green');
+    const lit: Record<string, boolean> = { lock: on, drop: on && !!reader?.drop, colour: on && !!reader?.colour, parity: on && !!reader?.parity_ok };
+    module.querySelectorAll<HTMLElement>('[data-tcr-lamp]').forEach((lampElement) => lampElement.classList.toggle('lit', lit[lampElement.dataset.tcrLamp!]));
+    paintBits(module.querySelector('.tcr-bits'), on ? reader?.bits ?? '' : '');
   });
 }

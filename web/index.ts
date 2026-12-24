@@ -24,7 +24,7 @@
  *                  RUN"). It is lit while its flow is written and its transmitter sends. Only a generator that runs
  *                  shows its timecode (the screens of the others are dark).
  *
- *   M752R          The reader: any flow in, the timecode and the bits of each word out (TCR.ts).
+ *   M752R          The readers are in ANALYZERS ▸ TIMECODE READERS (readers.ts).
  *
  *   M752S          Rack 2, after the M752D: the NRC time signal, its flow and this browser's speakers (NRC.ts).
  *
@@ -40,13 +40,9 @@
  */
 
 import { patchRack } from '../../src/modules/rack-patch';
-import { shownFrames, drawWhenShown } from '../../src/modules/visible-loop';
+import { shownFrames } from '../../src/modules/visible-loop';
 import { setDotName, dotNameSvg, type DotColour } from '../../src/views/xtm/lib/dot-name';
 import { ltc, label, offsetText, RATES, REFERENCES, type Rate, type Reference } from './ltc';
-import { racks } from '../../src/audio/engine/racks';
-import { tcrHtml, paintTcr, runTcr, tcrExtra } from './TCR';
-import { boardSource } from '../../src/modules/board-parts';
-import { popOutTcr } from './tcr-page';
 import { mxlHtml, paintMxl } from './MXL';
 import { skotelHtml, paintSkotel, wireSkotel } from './SKOTEL';
 import { speaker } from './ltc-speaker';
@@ -142,7 +138,7 @@ function showFrame(element: Element, rate: Rate, frames: string, ink: DotColour)
 }
 
 /**
- * The view of the LTC rack: the MXL clock, the seven rates, the SKOTEL and the M752R reader.
+ * The view of the LTC rack: the MXL clock, the seven rates and the SKOTEL.
  *
  * Why: the XTM (Ward-Beck XTM console) makes one LtcView for the SCIENCE ▸ LTC rack (src/app.ts).
  */
@@ -154,25 +150,17 @@ export class LtcView {
     ltc.onChange(() => this.render());
     ltc.watch(this.rackElement);
     speaker.onChange(() => this.render());
-    racks.onChange(drawWhenShown(this.rackElement, () => this.render())); // The flows that TC-R offers.
-    racks.watch(this.rackElement);
     this.render();
     this.rackElement.addEventListener('change', (changeEvent) => {
       const select = (changeEvent.target as HTMLElement).closest<HTMLSelectElement>('select[data-ltc-offset]');
       if (select) void ltc.setOffset(select.dataset.ltcOffset!, +select.value);
-      const receiverSelect = (changeEvent.target as HTMLElement).closest<HTMLSelectElement>('select[data-ltc-rx]');
-      if (receiverSelect) void ltc.setReader(receiverSelect.value, +(receiverSelect.dataset.ltcRx || 0));
       const level = (changeEvent.target as HTMLElement).closest<HTMLSelectElement>('select[data-ltc-subcarrier-level]');
       if (level) void ltc.setSubcarrier({ level_dbfs: +level.value });
     });
     wireSkotel(this.rackElement, () => this.render());
     wireCdd(this.rackElement, () => this.render());
     wireNrc(this.rackElement, () => this.render());
-    // Hold the model number of TC-R: its circuit board has the raw audio.
-    boardSource({ root: this.rackElement, of: (moduleElement) => (moduleElement.classList.contains('tcr-mod') ? { open: async () => tcrExtra() } : null) });
     this.rackElement.addEventListener('click', (clickEvent) => {
-      const pop = (clickEvent.target as HTMLElement).closest<HTMLButtonElement>('button[data-tcr-pop]');
-      if (pop) { popOutTcr(pop.dataset.tcrPop === 'tcrc'); return; }
       const subcarrierKey = (clickEvent.target as HTMLElement).closest<HTMLButtonElement>('button[data-ltc-subcarrier]');
       if (subcarrierKey) { if (!subcarrierKey.disabled) void ltc.setSubcarrier({ on: !ltc.state?.subcarrier?.on }); return; }
       const listenKey = (clickEvent.target as HTMLElement).closest<HTMLButtonElement>('button[data-ltc-listen]');
@@ -204,20 +192,15 @@ export class LtcView {
 
   /** Draws the rack again (only the modules that changed). Why: each change of state calls it. */
   private render(): void {
-    this.stamp = -1;
     // Only the modules that changed are drawn again (src/modules/rack-patch.ts).
-    patchRack(this.rackElement, `<div class="wbs-bay ltc-bay">${mxlHtml()}${RATES.map((rate) => (rate.key === '29df' ? skotelHtml() : '') + moduleHtml(rate)).join('')}${tcrHtml()}${cddRackHtml()}${nrcHtml()}</div>`);
+    patchRack(this.rackElement, `<div class="wbs-bay ltc-bay">${mxlHtml()}${RATES.map((rate) => (rate.key === '29df' ? skotelHtml() : '') + moduleHtml(rate)).join('')}${cddRackHtml()}${nrcHtml()}</div>`);
     // Draw the frames of each TCG now, dark, so that no screen waits for its first frame.
     for (const rate of RATES) this.rackElement.querySelectorAll(`[data-ltc-big="${rate.key}"] [data-ltc-div]`).forEach((element) => showFrame(element, rate, '', 'green'));
     this.paint();
   }
 
-  /** The stamp of the last reply that TC-R drew. Why: TC-R is drawn again only for a new reply. */
-  private stamp = -1;
   /** Draws the screens at each frame while the rack shows. Why: the timecodes run live. */
   private paint(): void {
-    if (ltc.stamp !== this.stamp) { this.stamp = ltc.stamp; paintTcr(this.rackElement); }
-    runTcr(this.rackElement);
     paintMxl(this.rackElement);
     paintSkotel(this.rackElement);
     paintCdd(this.rackElement);
@@ -243,3 +226,5 @@ export class LtcView {
     }
   }
 }
+
+export { ReadersView } from './readers';
