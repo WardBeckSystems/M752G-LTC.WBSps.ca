@@ -199,6 +199,7 @@
     },
     {
       "model": "M752D",
+      "homage": "CDD-5400",
       "name": "Clock Distribution Driver",
       "does": "SENDS LTC OUT, WATCHES SIXTEEN RETURNS",
       "view": "ltc",
