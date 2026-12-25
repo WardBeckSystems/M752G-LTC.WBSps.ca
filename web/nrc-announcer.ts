@@ -1,6 +1,6 @@
 /*! Copyright (c) 2016 Tony Kuzub, contributor and maintainer (i@like.audio). Licensed under the Apache License, Version 2.0 (http://www.apache.org/licenses/LICENSE-2.0). Ward-Beck Systems is a trademark (Ward-Beck.com - Ward-Beck.ca). */
 /**
- * M752A, the announcer beside the M752S: before each mark it says "At the tone, the time will be exactly …", then the
+ * M752A, the NRC (National Research Council Canada time service) announcer beside the M752S: before each mark it says "At the tone, the time will be exactly …", then the
  * M752S gives its pips, its silence and its tone.
  *
  * Why: the user asked for it (user, 2026-12-25: "I would like beside the NRC time a tone that compliments the NRC. This

@@ -1,4 +1,4 @@
-// Checks the words of the NRC announcer.
+// Checks the words of the NRC (National Research Council Canada time service) announcer.
 import assert from 'node:assert';
 import { announcement } from '../web/nrc-words.ts';
 
