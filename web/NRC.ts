@@ -12,8 +12,8 @@
  *   eXchange Layer) flow
  *   wbs-ltc-nrc (LTC.WBSps.ca rust/src/nrc.rs); this browser plays it on its speakers from the same code as
  *   WebAssembly (wbs-web-dsp.wasm, wbs_nrc) in an AudioWorklet.
- * - ON: the Tap's flow (lit while it is written and sent). HOUR / MINUTE: where the mark is. MUTE: this browser's
- *   speakers (lit: quiet). A browser plays only after a click: the speakers start at the first click on the page.
+ * - ON: the Tap's flow (lit while it is written and sent). HOUR / MINUTE: where the mark is. SOUND CARD: the person and the
+ *   tones, mixed, on this computer's sound card (lit: on, the default). A browser plays only after a click: the speakers start at the first click on the page.
  * - The screen counts down to the mark; the lamp lights with each pip and with the tone.
  *
  * Why a separate file: the M752S is one module. index.ts calls `nrcHtml`, `paintNrc` and `wireNrc`.
@@ -120,7 +120,7 @@ export function nrcHtml(): string {
       ${key('data-nrc-on', !!state?.on, 'green', 'ON', ltc.online && state ? 'ON: the MXL flow wbs-ltc-nrc and its transmitter (lit while they run)' : 'the Tap makes the flow: start the Ward-Beck Audio Tap', !ltc.online || !state)}
       ${key('data-nrc-mark="hour"', !minute, 'green', 'HOUR', 'the mark: the top of each hour')}
       ${key('data-nrc-mark="minute"', minute, 'green', 'MINUTE', 'the mark: the top of each minute')}
-      ${key('data-nrc-mute', mute, 'red', 'MUTE', 'MUTE: this browser\'s speakers quiet (lit). They play after the first click on the page.')}
+      ${key('data-nrc-mute', !mute, 'green', 'SOUND CARD', 'SOUND CARD: the person and the tones, mixed, on this computer (lit). On by default; they play after the first click on the page.')}
     </div>
     <div class="wbs-mod-does">NRC Time</div>
   </section>${announcerHtml(markClock)}`;
