@@ -22,6 +22,7 @@
 import { ltc } from './ltc';
 import { tapBase } from '../../src/core/tap-base';
 import { setDotName } from '../../src/views/xtm/lib/dot-name';
+import { announcerHtml, wireAnnouncer, type MarkClock } from './nrc-announcer';
 
 /** The Tap's part of GET /api/ltc "nrc" (nrc.rs). */
 export interface NrcState { flow_id: string; label: string; on: boolean; minute: boolean; part: string; to_mark_s: number }
@@ -48,6 +49,9 @@ function part(seconds: number, minute: boolean): 'idle' | 'pip' | 'gap' | 'silen
   if (before && second > 49) return 'silence';
   return 'idle';
 }
+
+/** What the announcer (M752A) reads of this module. */
+const markClock: MarkClock = { everyMinute, muted: () => stored(MUTE_KEY), localSeconds: () => localSeconds() };
 
 /**
  * The AudioWorklet: it runs wbs_nrc of the WebAssembly for each block, from the time of day of its first sample.
@@ -103,7 +107,7 @@ function tell(): void {
   if (speakers.ctx?.state === 'suspended') void speakers.ctx.resume();
 }
 
-/** Gives the HTML (HyperText Markup Language) of the M752S. Why: index.ts puts it in rack 2, after the M752D. */
+/** Gives the HTML (HyperText Markup Language) of the M752S and, beside it, of the M752A announcer. Why: index.ts puts it in rack 2, after the M752D. */
 export function nrcHtml(): string {
   const state = tapNrc(), minute = everyMinute(), mute = stored(MUTE_KEY);
   const key = (data: string, lit: boolean, colour: string, name: string, title: string, off = false) =>
@@ -119,7 +123,7 @@ export function nrcHtml(): string {
       ${key('data-nrc-mute', mute, 'red', 'MUTE', 'MUTE: this browser\'s speakers quiet (lit). They play after the first click on the page.')}
     </div>
     <div class="wbs-mod-does">NRC Time</div>
-  </section>`;
+  </section>${announcerHtml(markClock)}`;
 }
 
 /** Draws the countdown and the lamp, each frame while the rack shows. */
@@ -135,6 +139,7 @@ export function paintNrc(root: Element): void {
 export function wireNrc(element: HTMLElement, redraw: () => void): void {
   const first = () => { if (!stored(MUTE_KEY)) void startSpeakers(); };
   document.addEventListener('pointerdown', first, { once: true, capture: true });
+  wireAnnouncer(element, markClock, redraw);
   const post = async (nrc: Record<string, unknown>) => {
     try {
       const reply = await (await fetch(`${DAEMON}/api/ltc`, { method: 'POST', body: JSON.stringify({ nrc }) })).json();
