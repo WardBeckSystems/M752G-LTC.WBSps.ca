@@ -229,7 +229,7 @@
       "guide": [
         "PUSH HOUR or MINUTE: where the mark is.",
         "PUSH ON: its flow goes out.",
-        "SOUND CARD lit: this computer plays it.",
+        "WATCH SOUND CARD lit: this computer plays.",
         "WATCH TO THE MARK count down."
       ]
     },
@@ -246,7 +246,7 @@
       "guide": [
         "PUSH VOICE: a person says the time.",
         "PUSH SAY to hear it now.",
-        "SOUND CARD on the M752S plays both, mixed."
+        "LISTEN: SOUND CARD on M752S mixes both."
       ]
     }
   ]
