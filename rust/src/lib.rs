@@ -30,6 +30,7 @@
 //! - store.rs: the settings in ltc.json.
 //! - reader.rs: M752R, the two LTC readers.
 //! - nrc.rs: M752S, the NRC (National Research Council Canada time service) time signal as an MXL flow (wbs_generators::nrc).
+//! - nrc_voice.rs: M752A, the person who says the time, as a flow of its own (wbs-ltc-nrc-voice).
 //! - subcarrier.rs: SC ÷1000, the NTSC (National Television System Committee) colour subcarrier ÷ 1000 as a
 //!   3579.545 hertz sine flow, for a module to multiply back up (user, 2026-12-19: "and this should be outputted so it
 //!   can be multiplied").
@@ -46,6 +47,7 @@
 
 mod cdd;
 mod nrc;
+mod nrc_voice;
 mod clock;
 mod plugin;
 mod reader;
@@ -203,6 +205,7 @@ pub fn start() {
     reader::start();
     cdd::start();
     nrc::start();
+    nrc_voice::start();
     subcarrier::start();
 }
 
@@ -288,6 +291,7 @@ pub fn status() -> Value {
         "skotel2": skotel::status(1),
         "cdd": cdd::status(),
         "nrc": nrc::status(),
+        "nrc_voice": nrc_voice::status(),
         "subcarrier": subcarrier::status(),
     })
 }

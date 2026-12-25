@@ -192,7 +192,7 @@ static NRC: wbs_plugin::shape::App = wbs_plugin::shape::App {
     name: "NRC",
     model: "M752S",
     domain: wbs_plugin::shape::Domain::Timing,
-    flows: &[crate::nrc::FLOW],
+    flows: &[crate::nrc::FLOW, crate::nrc_voice::FLOW],
 };
 /// The M752D clock distribution driver's drives.
 static CDD: wbs_plugin::shape::App = wbs_plugin::shape::App {
@@ -215,6 +215,7 @@ mod shape_tests {
         assert_eq!(of(crate::ALWAYS_FLOW), Some(("LTC", "M752G", timing)));
         assert_eq!(of(crate::skotel::FLOWS[1]), Some(("LTC", "M752G", timing)));
         assert_eq!(of(crate::nrc::FLOW), Some(("NRC", "M752S", timing)));
+        assert_eq!(of(crate::nrc_voice::FLOW), Some(("NRC", "M752S", timing)));
         assert_eq!(of(crate::subcarrier::FLOW), Some(("LTC", "M752G", timing)));
         assert_eq!(of(&crate::cdd::drive_flow(0)), Some(("CDD", "M752D", timing)));
     }

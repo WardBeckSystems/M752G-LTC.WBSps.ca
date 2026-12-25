@@ -49,9 +49,25 @@ fn path() -> std::path::PathBuf {
 }
 
 /// Gives TAI sample `k` as seconds of the local day of this computer. Why: the mark is the local top of the hour.
-fn local_seconds(tai_sample: u64) -> f64 {
+pub(crate) fn local_seconds(tai_sample: u64) -> f64 {
     let utc = tai_sample as f64 / SAMPLES_PER_SECOND as f64 - TAI_OFFSET_SEC;
     (utc + clocks().local.load(Ordering::Relaxed) as f64).rem_euclid(86_400.0)
+}
+
+/// Gives ON and HOUR / MINUTE. Why: the person (nrc_voice.rs) follows the tones.
+pub(crate) fn on_and_minute() -> (bool, bool) {
+    let settings_now = *lock(settings());
+    (settings_now.on, settings_now.minute)
+}
+
+/// Turns the transmitter of a flow on or off.
+pub(crate) fn transmitter(flow_identifier: &str, enabled: bool) {
+    let mut body = Map::new();
+    body.insert("flow_id".into(), json!(flow_identifier));
+    body.insert("enabled".into(), json!(enabled));
+    if let Err(control_error) = wbs_plugin::services::aes67().control(&body) {
+        wbs_log::warn("ltc", &format!("{flow_identifier}: transmitter {}: {control_error}", if enabled { "on" } else { "off" }));
+    }
 }
 
 /// Starts the writer. Why: lib.rs `start` calls it.
@@ -69,24 +85,16 @@ fn run() {
         std::thread::sleep(Duration::from_millis(5));
         let settings_now = *lock(settings());
         if settings_now.on != flow.is_some() {
-            let transmitter = |enabled: bool| {
-                let mut body = Map::new();
-                body.insert("flow_id".into(), json!(FLOW));
-                body.insert("enabled".into(), json!(enabled));
-                if let Err(control_error) = wbs_plugin::services::aes67().control(&body) {
-                    wbs_log::warn("ltc", &format!("{FLOW}: transmitter {}: {control_error}", if enabled { "on" } else { "off" }));
-                }
-            };
             if settings_now.on {
                 let media_engine = engine();
                 let made = Arc::new(MxlFlow::new(&media_engine.shm_base_dir(), &media_engine.domain_id(), FLOW, LABEL, SAMPLE_RATE, 1, SAMPLES_PER_SECOND as usize * 2, 256, "generator"));
                 made.ensure_open();
                 wbs_mxl::register_flow(made.clone());
                 flow = Some(made);
-                transmitter(true);
+                transmitter(FLOW, true);
                 wbs_log::info("ltc", &format!("{LABEL} on ({FLOW})"));
             } else if let Some(closing) = flow.take() {
-                transmitter(false);
+                transmitter(FLOW, false);
                 wbs_mxl::unregister_flow(FLOW);
                 closing.close();
                 wbs_log::info("ltc", &format!("{LABEL} off"));
