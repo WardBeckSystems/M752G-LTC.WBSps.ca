@@ -12,7 +12,7 @@
 | **M752G Timecode Generator, 60 fps** | SMPTE TIMECODE AT 60 FPS, THREE CLOCKS | [#ltc](https://xtm.wbsps.ca/#ltc) | new; from [M752](https://github.com/WardBeckSystems/MODULES.COMMUNICATION.M752-Strobe-Generator) | [wbs-ltc](https://github.com/WardBeckSystems/M752G-LTC.WBSps.ca/tree/main/rust/src) |
 | **M752G Timecode Generator, 100 fps** | SMPTE TIMECODE AT 100 FPS, THREE CLOCKS | [#ltc](https://xtm.wbsps.ca/#ltc) | new; from [M752](https://github.com/WardBeckSystems/MODULES.COMMUNICATION.M752-Strobe-Generator) | [wbs-ltc](https://github.com/WardBeckSystems/M752G-LTC.WBSps.ca/tree/main/rust/src) |
 | **M752G Timecode Generator, SKOTEL** | TIMECODE FROM A START TIME YOU SET | [#ltc](https://xtm.wbsps.ca/#ltc) | new; from [M752](https://github.com/WardBeckSystems/MODULES.COMMUNICATION.M752-Strobe-Generator) | [wbs-ltc](https://github.com/WardBeckSystems/M752G-LTC.WBSps.ca/tree/main/rust/src) |
-| **M752R Timecode Reader** | READS AND COMPARES TWO TIMECODES | [#ltc](https://xtm.wbsps.ca/#ltc) | new; from [M752](https://github.com/WardBeckSystems/MODULES.COMMUNICATION.M752-Strobe-Generator) | [wbs-ltc](https://github.com/WardBeckSystems/M752G-LTC.WBSps.ca/tree/main/rust/src) |
+| **M752R Timecode Reader** | READS AND COMPARES TWO TIMECODES | [#tcreaders](https://xtm.wbsps.ca/#tcreaders) | new; from [M752](https://github.com/WardBeckSystems/MODULES.COMMUNICATION.M752-Strobe-Generator) | [wbs-ltc](https://github.com/WardBeckSystems/M752G-LTC.WBSps.ca/tree/main/rust/src) |
 | **M752D Clock Distribution Driver** | SENDS LTC OUT, WATCHES SIXTEEN RETURNS | [#ltc](https://xtm.wbsps.ca/#ltc) | new; from [M752](https://github.com/WardBeckSystems/MODULES.COMMUNICATION.M752-Strobe-Generator) | [wbs-ltc](https://github.com/WardBeckSystems/M752G-LTC.WBSps.ca/tree/main/rust/src) |
 | **M752S NRC Time Signal** | PIPS, TEN SECONDS OF SILENCE, THE TONE ON THE MARK | [#ltc](https://xtm.wbsps.ca/#ltc) | new; from [M752](https://github.com/WardBeckSystems/MODULES.COMMUNICATION.M752-Strobe-Generator) | [wbs-ltc](https://github.com/WardBeckSystems/M752G-LTC.WBSps.ca/tree/main/rust/src) |
 <!-- /made:top -->
@@ -20,7 +20,9 @@
 The **M752G** makes SMPTE timecode (LTC), a clock that travels as sound. The **M752R** reads it and compares two of them.
 Use them to give recorders, editors and cameras the same time.
 
-- The XTM shows them as the **LTC** bucket, in the **SCIENCE** drop-up of the footer.
+- The XTM shows them as the **LTC** bucket, in the **SYNCHRONIZATION** drop-up of the footer.
+- The **M752R** modules are in **ANALYZERS ▸ TIMECODE READERS**: one with two receivers, and four with one receiver.
+- The LTC bucket also has the **M752D** clock distribution driver and the **M752S** NRC (National Research Council Canada) time signal.
 - The Ward-Beck Audio Tap runs them (`/api/ltc`, crate `wbs-ltc`).
 - The user asked for them (user, 2026-12-06: "LTC generators TC24 TC25 TC29 TC30 TC59 TC60 TC100 … take a 1PPS from
   the NTP generator and create new mono transmitters … 3 generators per LTC frequency: UTC, Computer time and OFFSET
@@ -62,7 +64,7 @@ Hold the model number M752G for 0.6 s: the board opens.
 ## How to use
 
 <!-- made:use -->
-Open the XTM at [#ltc](https://xtm.wbsps.ca/#ltc). The [Ward-Beck Audio Tap](https://github.com/WardBeckSystems/Ward-Beck-Audio-Tap) must run on the same computer.
+Open the XTM at [#ltc](https://xtm.wbsps.ca/#ltc) and [#tcreaders](https://xtm.wbsps.ca/#tcreaders). The [Ward-Beck Audio Tap](https://github.com/WardBeckSystems/Ward-Beck-Audio-Tap) must run on the same computer.
 
 **M752G Timecode Generator, TAI**
 
@@ -228,11 +230,21 @@ GET  /api/ltc   {running, ntp: {synchronized, pps}, local_offset_s, offsets: [{s
 POST /api/ltc   {"key": "29df", "offset_s": 19800}               the OFFSET of that rate
 POST /api/ltc   {"key": "29df", "ref": "utc", "active": true}    start or stop one generator
 POST /api/ltc   {"reader": {"source": "<flow id>", "channel": 0}} M752R receiver 1 ("reader2": receiver 2)
-POST /api/ltc   {"skotel": {"power", "run", "mode", "from_s", "show", "zone_min"}}  the SKOTEL
+POST /api/ltc   {"reader3": {"source": "<flow id>", "channel": 0}}  also "reader4" … "reader6"
+POST /api/ltc   {"skotel": {"power", "run", "mode", "from_s", "show", "zone_min"}}  the SKOTEL ("skotel2": the second one)
+POST /api/ltc   {"cdd": {"drive": 1, "on": true}}                M752D: a drive (1 or 2) on or off
+POST /api/ltc   {"cdd": {"drive": 1, "alarm_off": true}}         M752D: silence the alarm of a drive
+POST /api/ltc   {"cdd": {"drive": 1, "line": 3, "source": "<flow id>", "channel": 0}}  a return line (1 … 16)
+POST /api/ltc   {"nrc": {"on": true, "minute": false}}           M752S: ON; a mark each minute or each hour
+POST /api/ltc   {"subcarrier": {"on": true, "level_dbfs": -18}}  SC ÷1000: a 3579.545 Hz sine
 ```
 
-The Tap keeps the settings in `ltc.json`, `ltc-reader.json` and `ltc-reader-2.json` beside its log. The parameters
-`ltc/<rate key>/<ref>/active` give RUN to IS-07, IS-12, the API card and LOGIC.
+`GET /api/ltc` also gives `reader3` … `reader6`, `skotel2`, `cdd`, `nrc` and `subcarrier`.
+
+The Tap keeps the settings beside its log, in `ltc.json`, `cdd.json`, `nrc.json`, `subcarrier.json`,
+`ltc-reader.json` and `ltc-reader-2.json` … `ltc-reader-6.json`. The parameters
+`ltc/<rate key>/<ref>/active` give RUN to IS-07, IS-12, the API card and LOGIC. `ltc/subcarrier/on` and
+`ltc/subcarrier/level` do the same for SC ÷1000.
 
 ## Parameters
 
@@ -283,7 +295,7 @@ Crate [`wbs-ltc`](https://github.com/WardBeckSystems/M752G-LTC.WBSps.ca/tree/mai
 ### Face
 
 <details>
-<summary>39 exports</summary>
+<summary>43 exports</summary>
 
 | Export | File | What it is |
 |---|---|---|
@@ -292,6 +304,7 @@ Crate [`wbs-ltc`](https://github.com/WardBeckSystems/M752G-LTC.WBSps.ca/tree/mai
 | `paintCdd(root)` | [web/CDD.ts](web/CDD.ts) | Draws the screens of both drives: the drive's time, the picked line's verdict and delay, the alarm. |
 | `wireCdd(element, redraw)` | [web/CDD.ts](web/CDD.ts) | Wires the keys, the lamps and the RETURN picks. |
 | `cddShape(state)` | [web/CDD.ts](web/CDD.ts) | Gives the shape of the M752D for the poll: what changes the HTML (not the times). |
+| `routeClockReturns(flowIds)` | [web/CDD.ts](web/CDD.ts) | Routes the output of each clock that is patched to a return line of the M752D: each flow in `flowIds` takes the first free line of drive 1, then drive 2 … |
 | `mxlHtml()` | [web/MXL.ts](web/MXL.ts) | Gives the HTML (HyperText Markup Language) of the MXL clock module. |
 | `paintMxl(root)` | [web/MXL.ts](web/MXL.ts) | Draws the TAI timecode at each frame, and LEAP one time. |
 | `nrcHtml()` | [web/NRC.ts](web/NRC.ts) | Gives the HTML (HyperText Markup Language) of the M752S. |
@@ -307,12 +320,15 @@ Crate [`wbs-ltc`](https://github.com/WardBeckSystems/M752G-LTC.WBSps.ca/tree/mai
 | `tcrHtml()` | [web/TCR.ts](web/TCR.ts) | Gives the HTML of the TC-R module. |
 | `paintTcr(root)` | [web/TCR.ts](web/TCR.ts) | Draws what the Tap read: the anchors, the offset, RATE, USER, the lamps, the level, the scope and the bits. |
 | `runTcr(root)` | [web/TCR.ts](web/TCR.ts) | Draws the predicted label of each receiver at each frame (only the half that changed). |
-| `class LtcView` | [web/index.ts](web/index.ts) | The view of the LTC bucket: the MXL clock, the seven rates, the SKOTEL and the M752R reader. |
+| `singleReaderHtml(readerIndex)` | [web/TCR.ts](web/TCR.ts) | Gives the single-input M752R of receiver `readerIndex` (2 … 5): one pick, its timecode, its rate and its bits. |
+| `paintSingleReaders(root)` | [web/TCR.ts](web/TCR.ts) | Draws what each single-input M752R read. |
+| `class LtcView` | [web/index.ts](web/index.ts) | The view of the LTC bucket: the MXL clock, the seven rates and the SKOTEL. |
 | `const speaker` | [web/ltc-speaker.ts](web/ltc-speaker.ts) | The one speaker of the page. |
-| `const readerOf` | [web/ltc.ts](web/ltc.ts) | Gives reader 0 or reader 1 of a state. |
+| `const readerOf` | [web/ltc.ts](web/ltc.ts) | Gives one reader of a state. |
 | `compareText(comparison)` | [web/ltc.ts](web/ltc.ts) | Gives an offset as text: frames to two places, and milliseconds. |
-| `const REFS` | [web/ltc.ts](web/ltc.ts) | The three references of each rate, in the order of the modules. |
+| `const REFERENCES` | [web/ltc.ts](web/ltc.ts) | The three references of each rate, in the order of the modules. |
 | `const ltc` | [web/ltc.ts](web/ltc.ts) | The one client of the LTC bucket. |
+| `class ReadersView` | [web/readers.ts](web/readers.ts) | The view of the timecode readers. |
 | `const tcSplitHtml` | [web/tc-split.ts](web/tc-split.ts) | Gives the markup of a split screen, with `attr` on its outer span. |
 | `paintTcSplit(element, text, ink)` | [web/tc-split.ts](web/tc-split.ts) | Writes `text` into a split screen: `HH:MM:SS:` on the left, the two frame digits on the right. |
 | `const TCR_PAGE` | [web/tcr-page.ts](web/tcr-page.ts) | True on the address …/tcr or ?tcr. |
@@ -329,7 +345,7 @@ Crate [`wbs-ltc`](https://github.com/WardBeckSystems/M752G-LTC.WBSps.ca/tree/mai
 
 </details>
 
-`data-*` handles (the code looks for them): `data-bits`, `data-cdd-alarm`, `data-cdd-alarm-off`, `data-cdd-drive`, `data-cdd-line`, `data-cdd-ms`, `data-cdd-rx`, `data-cdd-say`, `data-cdd-tc`, `data-ff`, `data-ltc-big`, `data-ltc-div`, `data-ltc-listen`, `data-ltc-lock`, `data-ltc-offset`, `data-ltc-rx`, `data-ltc-start`, `data-ltc-subcarrier`, `data-ltc-subcarrier-level`, `data-ltc-warn`, `data-mxl`, `data-nrc-count`, `data-nrc-lamp`, `data-nrc-mark`, `data-nrc-mute`, `data-nrc-on`, `data-pre`, `data-s`, `data-shown`, `data-sk`, `data-sk-bank`, `data-sk-lamp`, `data-sk-unit`, `data-sk-wheel`, `data-tcr`, `data-tcr-lamp`, `data-tcr-pk`, `data-tcr-pop`, `data-tcr-rms`, `data-tcr-scope`, `data-tcrc-pk`, `data-tcrc-rms`, `data-tcrc-src`, `data-tcrc-tc`.
+`data-*` handles (the code looks for them): `data-bits`, `data-cdd-alarm`, `data-cdd-alarm-off`, `data-cdd-drive`, `data-cdd-line`, `data-cdd-ms`, `data-cdd-rx`, `data-cdd-say`, `data-cdd-tc`, `data-ff`, `data-ltc-big`, `data-ltc-div`, `data-ltc-listen`, `data-ltc-lock`, `data-ltc-offset`, `data-ltc-rx`, `data-ltc-start`, `data-ltc-subcarrier`, `data-ltc-subcarrier-level`, `data-ltc-warn`, `data-mxl`, `data-nrc-count`, `data-nrc-lamp`, `data-nrc-mark`, `data-nrc-mute`, `data-nrc-on`, `data-pre`, `data-s`, `data-shown`, `data-sk`, `data-sk-bank`, `data-sk-lamp`, `data-sk-unit`, `data-sk-wheel`, `data-tcr`, `data-tcr-lamp`, `data-tcr-pk`, `data-tcr-pop`, `data-tcr-rms`, `data-tcr-scope`, `data-tcr-screen`, `data-tcr-single`, `data-tcrc-pk`, `data-tcrc-rms`, `data-tcrc-src`, `data-tcrc-tc`.
 
 `data-*` marks (the face writes them; the XTM's shell or CSS reads them): `data-cdd`, `data-dm-cols`, `data-homage`, `data-ltc`, `data-mode`, `data-rack-break`, `data-rack-units`, `data-show`.
 <!-- /made:hooks -->
@@ -383,7 +399,7 @@ npm install && npx vite
 - **As a face**: the XTM mounts this repo as `LTC.WBSps.ca/`. The face imports the parts that it shares (the module shell, the dot screens) from the `src/` of the XTM, so it runs inside the XTM or a page with that folder. The XTM uses it so (`src/app.ts`):
 
   ```ts
-  mountLazy(ltcStageEl, () => import('../LTC.WBSps.ca/web'), (m, el) => new m.LtcView(el).build());
+  mountLazy(ltcStageElement, () => import('../LTC.WBSps.ca/web'), (loaded, element) => new loaded.LtcView(element).build());
   ```
 - **Licence**: Apache 2.0 ([LICENSE](LICENSE), [NOTICE](NOTICE)). Keep the notices. Ward-Beck Systems is a trademark; the licence does not cover the name.
 <!-- /made:reuse -->
@@ -417,6 +433,9 @@ generator, the catalogue family. Before 2026-12-17 the faces were TCGMXL, TCG24 
 | **M752G** | GEN TAI | The MXL clock: TAI at 100 fps (always runs, sent as LTC on its own AES67 transmitter, .182) and LEAP (TAI − UTC, 37 s). |
 | **M752G** × 7 | GEN 24 FPS … GEN 100 FPS (GEN 29.97 DF and GEN 59.94 DF: drop frame) | One rate each. Three generators: UTC (green), COMPUTER TIME (blue), OFFSET (yellow). Each has LISTEN and RUN. The big screen shows the two frame digits of the running generator. |
 | **M752G**, the SKOTEL | TIME CODE GENERATOR | Starts from a time that you set. Four banks of red digits, thumbwheels, SET TIME, RUN / HOLD, MODE, TIME / DATE / ST309, POWER. While on, it writes `wbs-ltc-skotel`. |
+| **M752D** | CLOCK DISTRIBUTION DRIVER | Two drives send LTC (30 fps, UTC). Sixteen return lines for each drive show a fault of the path. |
+| **M752S** | NRC TIME SIGNAL | Pips, ten seconds of silence, then a tone on the hour or the minute (`wbs-ltc-nrc`). |
+| **M752R** × 4 | TIMECODE READER | One receiver each (`reader3` … `reader6`). |
 | **M752R** | TIMECODE READER | Two receivers, their timecodes and lamps, OFFSET 2 − 1, RATE, USER BITS, BITS, the AUDIO scope (hold the model number), POP OUT (`/tcr`) and TCRC (`/tcrc`). |
 
 ## Files
@@ -428,6 +447,9 @@ generator, the catalogue family. Before 2026-12-17 the faces were TCGMXL, TCG24 
 | `rust/src/clock.rs` | The offset of the local zone and the NTP state, read on a side thread |
 | `rust/src/store.rs` | The settings in `ltc.json` |
 | `rust/src/reader.rs` | M752R: the two LTC readers and their compare |
+| `rust/src/cdd.rs` | M752D: the two drives and their return lines (`cdd.json`) |
+| `rust/src/nrc.rs` | M752S: the NRC time signal (`nrc.json`) |
+| `rust/src/subcarrier.rs` | SC ÷1000 (`subcarrier.json`) |
 | `rust/src/skotel.rs` | The SKOTEL generator (`wbs-ltc-skotel`) |
 | `rust/src/plugin.rs` | The plugin for the Tap host: the route, the signal path and the parameters |
 | `rust/examples/use_it.rs` | Makes timecode and reads it back, in about 10 lines |
@@ -439,7 +461,10 @@ generator, the catalogue family. Before 2026-12-17 the faces were TCGMXL, TCG24 
 | `web/tc-split.ts` | The split timecode screen (HH:MM:SS: and FF) |
 | `web/MXL.ts` | The M752G of the MXL clock |
 | `web/SKOTEL.ts` | The SKOTEL, an M752G |
-| `web/TCR.ts` | The M752R module |
+| `web/TCR.ts` | The M752R modules |
+| `web/readers.ts` | `ReadersView`: the TIMECODE READERS view |
+| `web/CDD.ts` | The M752D |
+| `web/NRC.ts` | The M752S |
 | `web/tcr-page.ts` | The pop-out pages `/tcr` and `/tcrc` |
 | `web/ltc-speaker.ts` | LISTEN: the LTC encoder in an AudioWorklet, on the speakers of this computer |
 | `web/ltc.css`, `web/skotel.css` | The styles of the faces |
@@ -448,6 +473,35 @@ generator, the catalogue family. Before 2026-12-17 the faces were TCGMXL, TCG24 
 The face is mounted in [XTM.WBSps.ca](https://github.com/WardBeckSystems/XTM.WBSps.ca) as `LTC.WBSps.ca/`. The
 plugin is mounted in the [Ward-Beck Audio Tap](https://github.com/WardBeckSystems/Ward-Beck-Audio-Tap) as
 `modules/LTC.WBSps.ca/` and builds in its workspace. The face imports only the XTM shell (`src/`).
+
+## MIDI 2.0
+
+The files [midi/README.md](midi/README.md) and [midi/profile.json](midi/profile.json) give the MIDI (Musical Instrument Digital Interface) 2.0 profile. The status is draft. The manufacturer identifier 7D is for development only. A tool writes these files. Do not edit them.
+
+On Linux, the MIDI module of the Audio Tap makes the MIDI 2.0 devices. `GET /api/midi2` lists them. LTC is in the bucket TIMING. The parameters are those in [Parameters](#parameters), and
+`ltc/subcarrier/on` and `ltc/subcarrier/level`. This is not tested with a MIDI 2.0 controller.
+
+## Install and deploy
+
+The face is part of the XTM. The plugin `rust/` is part of the Audio Tap.
+
+1. [Install the Ward-Beck Audio Tap](https://github.com/WardBeckSystems/Ward-Beck-Audio-Tap#-quick-start). The release contains the plugin.
+2. Open the XTM.
+
+To use a change of the source, do these steps:
+
+1. Put the commit of this repository in the `modules/LTC.WBSps.ca` submodule of the Audio Tap.
+2. In the Audio Tap, run `linux/run.sh` to build and start it. Run `linux/install.sh` to install it as a service.
+3. Put the same commit in the `LTC.WBSps.ca` submodule of the XTM. Then build the XTM:
+
+```sh
+git clone --recurse-submodules https://github.com/WardBeckSystems/XTM.WBSps.ca && cd XTM.WBSps.ca
+npm ci
+npm run dev      # a development page on this computer
+npm run build    # the site, in dist/
+```
+
+To publish the site, the maintainer runs `./deploy.sh` in the XTM. It needs the server credentials.
 
 ## Licence
 
