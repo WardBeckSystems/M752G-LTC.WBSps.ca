@@ -121,7 +121,7 @@ Open the XTM at [#ltc](https://xtm.wbsps.ca/#ltc) and [#tcreaders](https://xtm.w
 
 1. PUSH HOUR or MINUTE: where the mark is.
 2. PUSH ON: its flow goes out.
-3. PUSH MUTE to quiet this computer.
+3. SOUND CARD lit: this computer plays the person and the tones, mixed.
 4. WATCH TO THE MARK count down.
 <!-- /made:use -->
 

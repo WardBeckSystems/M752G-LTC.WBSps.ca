@@ -42,7 +42,7 @@ export function announcerHtml(clock: MarkClock): string {
     <div class="wbs-mod-top"><span>WBS</span><i class="wbs-screw"></i><span>M752A</span></div>
     <div class="wbs-mod-grp"><div class="ltc-legend">ANNOUNCEMENT</div><p class="nrc-words" data-nrc-words>${nextSentence(clock)}</p></div>
     <div class="wbs-mod-grp nrc-keys">
-      <span class="nrc-key"><button type="button" class="ir-led ir-led-green ir-led-sq nrc-btn${on ? ' lit' : ''}" data-nrc-voice aria-pressed="${on}" aria-label="VOICE OUT" title="VOICE OUT: the person says the time before each mark, on this computer's sound card (lit). Off by default."></button><b>VOICE OUT</b></span>
+      <span class="nrc-key"><button type="button" class="ir-led ir-led-green ir-led-sq nrc-btn${on ? ' lit' : ''}" data-nrc-voice aria-pressed="${on}" aria-label="VOICE" title="VOICE: the person is in the sound card mix and says the time before each mark (lit)"></button><b>VOICE</b></span>
       <span class="nrc-key"><button type="button" class="ir-led ir-led-amber ir-led-sq nrc-btn" data-nrc-say aria-label="SAY" title="SAY: speak the next mark now"></button><b>SAY</b></span>
     </div>
     <div class="wbs-mod-does">Announcer</div>

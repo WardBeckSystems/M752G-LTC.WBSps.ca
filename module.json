@@ -229,7 +229,7 @@
       "guide": [
         "PUSH HOUR or MINUTE: where the mark is.",
         "PUSH ON: its flow goes out.",
-        "TONES OUT lit: this computer plays them.",
+        "SOUND CARD lit: this computer plays it.",
         "WATCH TO THE MARK count down."
       ]
     },
@@ -244,9 +244,9 @@
       "engine": null,
       "io": { "in": "none", "out": "audio" },
       "guide": [
-        "PUSH VOICE OUT: a person says the time.",
+        "PUSH VOICE: a person says the time.",
         "PUSH SAY to hear it now.",
-        "THE tones have their own key, on the M752S."
+        "SOUND CARD on the M752S plays both, mixed."
       ]
     }
   ]
