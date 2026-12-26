@@ -10,6 +10,7 @@
     "25": "Profile Disabled Report"
   },
   "models": [
+    "M752A",
     "M752D",
     "M752G",
     "M752R",
@@ -27,7 +28,8 @@
     "Timecode Generator, SKOTEL",
     "Timecode Reader",
     "Clock Distribution Driver",
-    "NRC Time Signal"
+    "NRC Time Signal",
+    "NRC Announcer"
   ],
   "devices": [
     {
