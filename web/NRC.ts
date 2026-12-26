@@ -85,7 +85,9 @@ async function startSpeakers(): Promise<void> {
   if (speakers.node || speakers.starting) return;
   speakers.starting = true;
   try {
-    const module = await WebAssembly.compile(await (await fetch('./wbs-web-dsp.wasm')).arrayBuffer());
+    // The build names the WebAssembly with its digest in index.html (XTM.WBSps.ca#309); a page with no such name takes the plain one.
+    const address = document.querySelector<HTMLMetaElement>('meta[name="wbs-web-dsp"]')?.content || './wbs-web-dsp.wasm';
+    const module = await WebAssembly.compile(await (await fetch(address)).arrayBuffer());
     const audioContext = new AudioContext({ latencyHint: 'interactive' });
     const url = URL.createObjectURL(new Blob([WORKLET], { type: 'text/javascript' }));
     await audioContext.audioWorklet.addModule(url);
