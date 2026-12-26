@@ -1,0 +1,144 @@
+{
+ "format": 1,
+ "units": {
+  "api": {
+   "format": 1,
+   "unit": "api",
+   "status": "skipped",
+   "why": "--no-api",
+   "date": "2026-12-26T13:32:18Z",
+   "fingerprint": "1fafd14d799444b4b8ffa24b95c76cdf4c6407a2cddeaf7425d3a74341aa4285",
+   "shellCommit": "ec40e7198b19f5bf802d6b33c4d6a165d9fa4ced",
+   "moduleCommit": "311443bba83ef42d3ade4327de455910aae01b86",
+   "tools": {
+    "node": "24.11",
+    "chrome": "159",
+    "vite": "8.3.8"
+   },
+   "dependencies": "9f9bbf93d29b"
+  },
+  "checks": {
+   "format": 1,
+   "unit": "checks",
+   "status": "skipped",
+   "why": "none listed",
+   "date": "2026-12-26T13:32:18Z",
+   "fingerprint": "1fafd14d799444b4b8ffa24b95c76cdf4c6407a2cddeaf7425d3a74341aa4285",
+   "shellCommit": "ec40e7198b19f5bf802d6b33c4d6a165d9fa4ced",
+   "moduleCommit": "311443bba83ef42d3ade4327de455910aae01b86",
+   "tools": {
+    "node": "24.11",
+    "chrome": "159",
+    "vite": "8.3.8"
+   },
+   "dependencies": "9f9bbf93d29b"
+  },
+  "golden": {
+   "format": 1,
+   "unit": "golden",
+   "status": "pass",
+   "why": "1 view(s) as stored",
+   "date": "2026-12-26T13:32:18Z",
+   "fingerprint": "1fafd14d799444b4b8ffa24b95c76cdf4c6407a2cddeaf7425d3a74341aa4285",
+   "shellCommit": "ec40e7198b19f5bf802d6b33c4d6a165d9fa4ced",
+   "moduleCommit": "311443bba83ef42d3ade4327de455910aae01b86",
+   "tools": {
+    "node": "24.11",
+    "chrome": "159",
+    "vite": "8.3.8"
+   },
+   "dependencies": "9f9bbf93d29b"
+  },
+  "links": {
+   "format": 1,
+   "unit": "links",
+   "status": "pass",
+   "why": "3 pages, 45 links, external skipped",
+   "date": "2026-12-26T13:32:18Z",
+   "fingerprint": "1fafd14d799444b4b8ffa24b95c76cdf4c6407a2cddeaf7425d3a74341aa4285",
+   "shellCommit": "ec40e7198b19f5bf802d6b33c4d6a165d9fa4ced",
+   "moduleCommit": "311443bba83ef42d3ade4327de455910aae01b86",
+   "tools": {
+    "node": "24.11",
+    "chrome": "159",
+    "vite": "8.3.8"
+   },
+   "dependencies": "9f9bbf93d29b"
+  },
+  "rust": {
+   "format": 1,
+   "unit": "rust",
+   "status": "skipped",
+   "why": "--no-rust",
+   "date": "2026-12-26T13:32:18Z",
+   "fingerprint": "1fafd14d799444b4b8ffa24b95c76cdf4c6407a2cddeaf7425d3a74341aa4285",
+   "shellCommit": "ec40e7198b19f5bf802d6b33c4d6a165d9fa4ced",
+   "moduleCommit": "311443bba83ef42d3ade4327de455910aae01b86",
+   "tools": {
+    "node": "24.11",
+    "chrome": "159",
+    "vite": "8.3.8"
+   },
+   "dependencies": "9f9bbf93d29b"
+  }
+ },
+ "sets": {
+  "9f9bbf93d29b": [
+   "LTC.WBSps.ca/.github/workflows/links.yml",
+   "LTC.WBSps.ca/LICENSE",
+   "LTC.WBSps.ca/NOTICE",
+   "LTC.WBSps.ca/README.md",
+   "LTC.WBSps.ca/TEST.md",
+   "LTC.WBSps.ca/docs/bucket.png",
+   "LTC.WBSps.ca/docs/front-m752g-smpte-ltc-gen-100-fps.png",
+   "LTC.WBSps.ca/docs/front-m752g-smpte-ltc-gen-24-fps.png",
+   "LTC.WBSps.ca/docs/front-m752g-smpte-ltc-gen-25-fps.png",
+   "LTC.WBSps.ca/docs/front-m752g-smpte-ltc-gen-29-97-df.png",
+   "LTC.WBSps.ca/docs/front-m752g-smpte-ltc-gen-30-fps.png",
+   "LTC.WBSps.ca/docs/front-m752g-smpte-ltc-gen-59-94-df.png",
+   "LTC.WBSps.ca/docs/front-m752g-smpte-ltc-gen-60-fps.png",
+   "LTC.WBSps.ca/docs/front-m752g-time-code-generator.png",
+   "LTC.WBSps.ca/docs/front-m752r.png",
+   "LTC.WBSps.ca/docs/front.png",
+   "LTC.WBSps.ca/docs/pcb.png",
+   "LTC.WBSps.ca/midi/README.md",
+   "LTC.WBSps.ca/midi/profile.json",
+   "LTC.WBSps.ca/module-interface.json",
+   "LTC.WBSps.ca/module.json",
+   "LTC.WBSps.ca/rust/Cargo.toml",
+   "LTC.WBSps.ca/rust/build.rs",
+   "LTC.WBSps.ca/rust/examples/use_it.rs",
+   "LTC.WBSps.ca/rust/src/cdd.rs",
+   "LTC.WBSps.ca/rust/src/clock.rs",
+   "LTC.WBSps.ca/rust/src/lib.rs",
+   "LTC.WBSps.ca/rust/src/nrc.rs",
+   "LTC.WBSps.ca/rust/src/nrc_voice.rs",
+   "LTC.WBSps.ca/rust/src/plugin.rs",
+   "LTC.WBSps.ca/rust/src/reader.rs",
+   "LTC.WBSps.ca/rust/src/skotel.rs",
+   "LTC.WBSps.ca/rust/src/store.rs",
+   "LTC.WBSps.ca/rust/src/subcarrier.rs",
+   "LTC.WBSps.ca/rust/src/writer.rs",
+   "LTC.WBSps.ca/test/golden/ltc.json",
+   "LTC.WBSps.ca/test/module-test.json",
+   "LTC.WBSps.ca/test/nrc-words.test.mjs",
+   "LTC.WBSps.ca/test/run.mjs",
+   "LTC.WBSps.ca/web/CDD.ts",
+   "LTC.WBSps.ca/web/MXL.ts",
+   "LTC.WBSps.ca/web/NRC.ts",
+   "LTC.WBSps.ca/web/SKOTEL.ts",
+   "LTC.WBSps.ca/web/TCR.ts",
+   "LTC.WBSps.ca/web/index.ts",
+   "LTC.WBSps.ca/web/ltc-speaker.ts",
+   "LTC.WBSps.ca/web/ltc.css",
+   "LTC.WBSps.ca/web/ltc.ts",
+   "LTC.WBSps.ca/web/nrc-announcer.ts",
+   "LTC.WBSps.ca/web/nrc-words.ts",
+   "LTC.WBSps.ca/web/readers.ts",
+   "LTC.WBSps.ca/web/skotel.css",
+   "LTC.WBSps.ca/web/tc-split.ts",
+   "LTC.WBSps.ca/web/tcr-page.ts",
+   "LTC.WBSps.ca/web/timecode.ts"
+  ]
+ }
+}
