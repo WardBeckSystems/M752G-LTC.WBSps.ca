@@ -503,6 +503,14 @@ npm run build    # the site, in dist/
 
 To publish the site, the maintainer runs `./deploy.sh` in the XTM. It needs the server credentials.
 
+## Test this repository alone
+
+A clone of this repository is enough: the shared crates come from git. On Linux, first install `libasound2-dev libudev-dev pkg-config`.
+
+```sh
+cargo test --locked --manifest-path rust/Cargo.toml
+```
+
 ## Licence
 
 Licensed under the Apache License 2.0 (see LICENSE and NOTICE). © 2016 Tony Kuzub, contributor and maintainer.

@@ -54,3 +54,11 @@ Last test by hand: none recorded in the git log.
 [.github/workflows/links.yml](.github/workflows/links.yml) checks each Markdown link on each push, each pull request
 and each week (two at a time; a 429 counts as a pass). To check the outside links too, add `--external` to the
 command above.
+
+## Test this repository alone
+
+A clone of this repository is enough: the shared crates come from git. On Linux, first install `libasound2-dev libudev-dev pkg-config`.
+
+```sh
+cargo test --locked --manifest-path rust/Cargo.toml
+```
