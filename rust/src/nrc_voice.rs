@@ -64,6 +64,13 @@ type Synthesize = unsafe extern "C" fn(*const c_void, usize, c_uint, c_int, c_ui
 struct Voice { synthesize: Synthesize, rate: u32 }
 
 impl Voice {
+    /// Windows has no dlopen and no libespeak-ng here: the flow is silent and says why.
+    #[cfg(not(unix))]
+    fn open() -> Result<Voice, String> {
+        Err("no voice on this system: the person speaks on Linux".into())
+    }
+
+    #[cfg(unix)]
     fn open() -> Result<Voice, String> {
         const MISSING: &str = "no voice: install libespeak-ng1 and espeak-ng-data";
         // SAFETY: the names are nul-terminated, and each pointer is checked before it is used as the function that
