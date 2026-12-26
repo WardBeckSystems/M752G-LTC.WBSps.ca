@@ -48,6 +48,7 @@ import { skotelHtml, paintSkotel, wireSkotel } from './SKOTEL';
 import { speaker } from './ltc-speaker';
 import { cddRackHtml, paintCdd, wireCdd } from './CDD';
 import { nrcHtml, paintNrc, wireNrc } from './NRC';
+import { escapeMarkup } from '../../src/core/escape-markup';
 
 /**
  * LISTEN: the generator whose warning shows now ('<key>:<reference>', or '').
@@ -74,25 +75,23 @@ const INK: Record<Reference, DotColour> = { utc: 'green', computer: 'blue', offs
 const MODEL = 'M752G';
 /** Gives the model and the rate ("M752G 25"). Why: the tooltips and the screen reader must tell the seven apart. */
 const tag = (rate: Rate) => `${MODEL} ${rate.name}`;
-/** Escapes text for HTML (HyperText Markup Language). Why: labels and offsets go into innerHTML. */
-const escapeHtml = (value: unknown) => String(value ?? '').replace(/[&<>"]/g, (character) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[character]!));
 
 /** Gives the OFFSET pick: the list of zone offsets from the Tap (before it answers, only the current one). Why: the OFFSET generator needs it. */
 function offsetPick(rate: Rate): string {
   const state = ltc.state, current = state?.rates.find((candidate) => candidate.key === rate.key)?.offset_s ?? 0;
   const list = state?.offsets ?? [{ s: current, label: offsetText(current) }];
-  const options = list.map((offset) => `<option value="${offset.s}"${offset.s === current ? ' selected' : ''}>UTC${escapeHtml(offset.label)}</option>`).join('');
+  const options = list.map((offset) => `<option value="${offset.s}"${offset.s === current ? ' selected' : ''}>UTC${escapeMarkup(offset.label)}</option>`).join('');
   return `<select class="ltc-offset" data-ltc-offset="${rate.key}" data-dm-cols="9" aria-label="${tag(rate)} OFFSET: UTC plus"${ltc.online ? '' : ' disabled'}>${options}</select>`;
 }
 
-/** Gives the HTML of one generator: legend, lamp, OFFSET pick, LISTEN and RUN. Why: each TCG module has three. */
+/** Gives the HTML (HyperText Markup Language) of one generator: legend, lamp, OFFSET pick, LISTEN and RUN. Why: each TCG module has three. */
 function generatorHtml(rate: Rate, reference: Reference): string {
   const flow = `wbs-ltc-${rate.key}-${reference}`;
   const lamp = reference === 'utc' ? `<i class="ir-led ir-led-green ltc-lock" data-ltc-lock="${rate.key}" title="NTP synchronized: the UTC second is the 1PPS"></i>` : '';
-  return `<div class="wbs-mod-grp ltc-gen" title="${escapeHtml(`${tag(rate)} ${NAMES[reference]}: transmits ${flow} (mono, 48 kHz)`)}">
+  return `<div class="wbs-mod-grp ltc-gen" title="${escapeMarkup(`${tag(rate)} ${NAMES[reference]}: transmits ${flow} (mono, 48 kHz)`)}">
       <div class="ltc-legend">${NAMES[reference]}${lamp}</div>
       ${reference === 'offset' ? offsetPick(rate) : ''}
-      <span class="ltc-run-row ltc-listen-row"><button type="button" class="ltc-listen${speaker.playing === speakerId(rate.key, reference) ? ' lit' : ''}${armed === `${rate.key}:${reference}` ? ' armed' : ''}" data-ltc-listen="${rate.key}:${reference}" aria-pressed="${speaker.playing === speakerId(rate.key, reference)}" aria-label="${tag(rate)} ${NAMES[reference]} LISTEN" title="${escapeHtml(speaker.playing === speakerId(rate.key, reference) ? `LISTEN: ${tag(rate)} ${NAMES[reference]} is playing on this computer's speakers; press to stop` : `LISTEN: ${tag(rate)} ${NAMES[reference]} made in this browser and played on this computer's speakers. LTC is a loud, harsh buzz: turn the speakers down first; press twice`)}"><i></i></button><b>LISTEN</b><span class="dm-name ltc-warn" data-ltc-warn="${rate.key}:${reference}" style="--dm-cols:7"></span></span>
+      <span class="ltc-run-row ltc-listen-row"><button type="button" class="ltc-listen${speaker.playing === speakerId(rate.key, reference) ? ' lit' : ''}${armed === `${rate.key}:${reference}` ? ' armed' : ''}" data-ltc-listen="${rate.key}:${reference}" aria-pressed="${speaker.playing === speakerId(rate.key, reference)}" aria-label="${tag(rate)} ${NAMES[reference]} LISTEN" title="${escapeMarkup(speaker.playing === speakerId(rate.key, reference) ? `LISTEN: ${tag(rate)} ${NAMES[reference]} is playing on this computer's speakers; press to stop` : `LISTEN: ${tag(rate)} ${NAMES[reference]} made in this browser and played on this computer's speakers. LTC is a loud, harsh buzz: turn the speakers down first; press twice`)}"><i></i></button><b>LISTEN</b><span class="dm-name ltc-warn" data-ltc-warn="${rate.key}:${reference}" style="--dm-cols:7"></span></span>
       <span class="ltc-run-row"><button type="button" class="ir-led ir-led-green ir-led-sq ltc-start${ltc.active(rate.key, reference) || always(rate.key, reference) ? ' lit' : ''}" data-ltc-start="${rate.key}:${reference}" aria-label="${tag(rate)} ${NAMES[reference]} RUN" aria-pressed="${ltc.active(rate.key, reference) || always(rate.key, reference)}"${!ltc.online ? ' disabled title="Start the Ward-Beck Audio Tap: it makes the timecode"' : always(rate.key, reference) ? ' disabled title="TC100 UTC always runs: the house timecode, M752R reads it"' : ' title="RUN: the timecode and its transmitter (lit while they run)"'}></button><b>RUN</b></span>
     </div>`;
 }

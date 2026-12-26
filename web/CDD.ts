@@ -28,6 +28,7 @@ import { ltc } from './ltc';
 import { tapBase } from '../../src/core/tap-base';
 import { racks } from '../../src/audio/engine/racks';
 import { setDotName, setDotAlarm, clearDotAlarm } from '../../src/views/xtm/lib/dot-name';
+import { escapeMarkup } from '../../src/core/escape-markup';
 
 /** The address of the Tap. Why: the POSTs go to the Tap that the poll reads. */
 const DAEMON = tapBase();
@@ -55,13 +56,11 @@ const picked = [0, 0];
 
 /** Gives the state of drive `driveIndex` (from 0), if the Tap has the M752D. */
 const driveOf = (driveIndex: number): CddDrive | undefined => (ltc.state as unknown as { cdd?: CddState } | null)?.cdd?.drives[driveIndex];
-/** Escapes text for HTML (HyperText Markup Language). */
-const escapeHtml = (value: unknown) => String(value ?? '').replace(/[&<>"]/g, (character) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[character]!));
 
 /** Gives the RETURN pick of the picked line of drive `driveIndex`: every flow but the M752D's own drives first, then those. */
 function returnPick(driveIndex: number, drive: CddDrive | undefined): string {
   const line = drive?.lines[picked[driveIndex]], current = line?.source ?? '';
-  const option = (id: string, label: string) => `<option value="${escapeHtml(id)}"${id === current ? ' selected' : ''}>${escapeHtml(label)}</option>`;
+  const option = (id: string, label: string) => `<option value="${escapeMarkup(id)}"${id === current ? ' selected' : ''}>${escapeMarkup(label)}</option>`;
   const flows = racks.flows;
   const lost = current && !flows.some((flow) => flow.id === current) ? option(current, line?.label || current) : '';
   const dis = !ltc.online ? ' disabled title="Start the Ward-Beck Audio Tap: it reads the returns"' : !drive ? ' disabled title="This Ward-Beck Audio Tap has no M752D: install the new one"' : '';
@@ -69,13 +68,13 @@ function returnPick(driveIndex: number, drive: CddDrive | undefined): string {
     <option value="">${!ltc.online ? 'no TAP' : '— no patch —'}</option>${lost}${flows.map((flow) => option(flow.id, `${flow.label} (${flow.channels})`)).join('')}</select>`;
 }
 
-/** Gives the HTML of DRIVE `driveIndex` (from 0). Why: index.ts puts both in rack 2. */
+/** Gives the HTML (HyperText Markup Language) of DRIVE `driveIndex` (from 0). Why: index.ts puts both in rack 2. */
 export function cddHtml(driveIndex: number): string {
   const drive = driveOf(driveIndex), on = !!drive?.on;
   const lamps = Array.from({ length: 16 }, (_, lineIndex) => {
     const lineState = drive?.lines[lineIndex]?.state ?? 'off';
     const classes = lineState === 'ok' ? ' lit' : lineState === 'off' ? '' : ' lit cdd-fault';
-    return `<button type="button" class="cdd-line${lineIndex === picked[driveIndex] ? ' cdd-picked' : ''}" data-cdd-line="${driveIndex}:${lineIndex}" aria-pressed="${lineIndex === picked[driveIndex]}" aria-label="Drive ${driveIndex + 1} line ${lineIndex + 1}: ${escapeHtml(SAYS[lineState] ?? lineState)}" title="LINE ${lineIndex + 1}: ${escapeHtml(MEANS[lineState] ?? lineState)}${drive?.lines[lineIndex]?.source ? ` (${escapeHtml(drive.lines[lineIndex].label || drive.lines[lineIndex].source)})` : ''}"><i class="ir-led ir-led-${lineState === 'ok' ? 'green' : 'red'}${classes}"></i><b>${lineIndex + 1}</b></button>`;
+    return `<button type="button" class="cdd-line${lineIndex === picked[driveIndex] ? ' cdd-picked' : ''}" data-cdd-line="${driveIndex}:${lineIndex}" aria-pressed="${lineIndex === picked[driveIndex]}" aria-label="Drive ${driveIndex + 1} line ${lineIndex + 1}: ${escapeMarkup(SAYS[lineState] ?? lineState)}" title="LINE ${lineIndex + 1}: ${escapeMarkup(MEANS[lineState] ?? lineState)}${drive?.lines[lineIndex]?.source ? ` (${escapeMarkup(drive.lines[lineIndex].label || drive.lines[lineIndex].source)})` : ''}"><i class="ir-led ir-led-${lineState === 'ok' ? 'green' : 'red'}${classes}"></i><b>${lineIndex + 1}</b></button>`;
   }).join('');
   return `<section class="wbs-mod ltc-mod cdd-mod" data-rack-units="2" style="--rack-units:2" data-cdd="${driveIndex}" aria-label="M752D Clock Distribution Driver, drive ${driveIndex + 1}" title="M752D drive ${driveIndex + 1}: sends LTC out, reads sixteen returns, lights a fault on any line">
     <div class="wbs-mod-top"><span>WBS</span><i class="wbs-screw"></i><span data-homage="CDD-5400">M752D</span></div>

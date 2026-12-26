@@ -30,9 +30,8 @@ import { racks } from '../../src/audio/engine/racks';
 import type { Extra } from '../../src/modules/board-parts';
 import { setDotName } from '../../src/views/xtm/lib/dot-name';
 import { ltc, tcText, tcSplitHtml, paintTcSplit, RATES, label, daySecondsOf, readerOf, compareText, type Rate } from './ltc';
+import { escapeMarkup } from '../../src/core/escape-markup';
 
-/** Escapes text for HTML (HyperText Markup Language). Why: flow labels go into innerHTML. */
-const escapeHtml = (value: unknown) => String(value ?? '').replace(/[&<>"]/g, (character) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[character]!));
 
 /**
  * Gives the RECEIVER pick of receiver `readerIndex`: the started LTC first, then the other flows.
@@ -50,7 +49,7 @@ export function pick(readerIndex = 0): string {
   const mine = new Set(ltc.state?.rates.flatMap((rate) => rate.gens.map((generator) => generator.flow_id)) ?? []);
   for (const unit of [ltc.state?.skotel, ltc.state?.skotel2]) if (unit) mine.add(unit.flow_id);
   for (const flow of flows) if (flow.id.startsWith('wbs-ltc-') && !mine.has(flow.id)) started.add(flow.id);
-  const option = (id: string, label: string) => `<option value="${escapeHtml(id)}"${id === current ? ' selected' : ''}>${escapeHtml(label)}</option>`;
+  const option = (id: string, label: string) => `<option value="${escapeMarkup(id)}"${id === current ? ' selected' : ''}>${escapeMarkup(label)}</option>`;
   const ltcs = flows.filter((flow) => started.has(flow.id)).map((flow) => option(flow.id, flow.label)).join('');
   const rest = flows.filter((flow) => !flow.id.startsWith('wbs-ltc-')).map((flow) => option(flow.id, `${flow.label} (${flow.channels})`)).join('');
   const lost = current && !flows.some((flow) => flow.id === current) ? option(current, reader?.label || current) : '';
@@ -118,7 +117,7 @@ function paintAudio(root: Element): void {
 /** The time of the last draw of the bits and the scope. Why: they change only one time each second. */
 let slowAt = 0;
 
-/** Gives the HTML of the TC-R module. Why: index.ts puts it last in the rack. */
+/** Gives the HTML (HyperText Markup Language) of the TC-R module. Why: index.ts puts it last in the rack. */
 export function tcrHtml(): string {
   return `<section class="wbs-mod ltc-mod tcr-mod" aria-label="M752R Timecode Reader" title="M752R: reads SMPTE LTC from any flow and shows the bits of each word">
     <div class="wbs-mod-top"><span>WBS</span><i class="wbs-screw"></i><span>M752R</span></div>
