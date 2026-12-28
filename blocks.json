@@ -1,0 +1,518 @@
+{
+ "format": 1,
+ "devices": [
+  {
+   "device": "M752G",
+   "title": "Timecode Generators (TAI, 24 to 100 fps)",
+   "plugin": "ltc",
+   "source": [
+    "rust/src/lib.rs",
+    "rust/src/writer.rs",
+    "rust/src/clock.rs",
+    "rust/src/plugin.rs",
+    "module.json",
+    "M452S-Generators rust/src/ltc.rs (git dependency)"
+   ],
+   "blocks": [
+    {
+     "id": "clock",
+     "label": "MXL CLOCK",
+     "role": "generator",
+     "does": "TAI (International Atomic Time) in samples at 48 kHz; NTP (Network Time Protocol) status every 10 s, local offset every second"
+    },
+    {
+     "id": "reference",
+     "label": "TIME REFERENCE",
+     "role": "processor",
+     "does": "UTC, the computer's local zone, or a chosen UTC offset; TAI without leap seconds at 100 fps only"
+    },
+    {
+     "id": "start",
+     "label": "START",
+     "role": "switch",
+     "does": "one switch for each of 22 generators; the 100 fps UTC and TAI ones are always on",
+     "parameters": [
+      "ltc/29df/computer/active",
+      "ltc/29df/offset/active",
+      "ltc/29df/utc/active",
+      "ltc/59df/computer/active",
+      "ltc/59df/offset/active",
+      "ltc/59df/utc/active",
+      "ltc/N/computer/active",
+      "ltc/N/offset/active",
+      "ltc/N/tai/active",
+      "ltc/N/utc/active"
+     ]
+    },
+    {
+     "id": "word",
+     "label": "80 BIT WORD",
+     "role": "processor",
+     "does": "SMPTE 12M: 24, 25, 29.97 DF, 30, 59.94 DF, 60 or 100 fps; above 30 the frame pairs or groups share a label"
+    },
+    {
+     "id": "biphase",
+     "label": "BIPHASE ENCODE",
+     "role": "generator",
+     "does": "biphase mark at half full scale, each sample the mean of 8 sub-samples"
+    },
+    {
+     "id": "flows",
+     "label": "LTC FLOWS",
+     "role": "output",
+     "does": "mono wbs-ltc-<rate>-<reference>; its AES67 transmitter is switched with it"
+    }
+   ],
+   "connections": [
+    [
+     "clock",
+     "reference"
+    ],
+    [
+     "reference",
+     "word"
+    ],
+    [
+     "word",
+     "biphase"
+    ],
+    [
+     "biphase",
+     "flows"
+    ],
+    [
+     "start",
+     "word",
+     "control"
+    ]
+   ]
+  },
+  {
+   "device": "M752G SKOTEL",
+   "title": "Timecode Generator, SKOTEL",
+   "plugin": "ltc",
+   "source": [
+    "rust/src/skotel.rs",
+    "M452S-Generators rust/src/ltc.rs (git dependency)"
+   ],
+   "blocks": [
+    {
+     "id": "controls",
+     "label": "SKOTEL KEYS",
+     "role": "control",
+     "does": "power, run, mode, start time, user bits and zone; two units"
+    },
+    {
+     "id": "counter",
+     "label": "TIME COUNTER",
+     "role": "generator",
+     "does": "counts from the set start time on the TAI clock; stopped, it repeats the held frame"
+    },
+    {
+     "id": "user",
+     "label": "USER BITS",
+     "role": "processor",
+     "does": "none for time; the date of the zone (SMPTE 309M) for date or st309"
+    },
+    {
+     "id": "encode",
+     "label": "LTC ENCODE",
+     "role": "generator",
+     "does": "LINE mode 30 fps; DROP and COLOR modes 29.97 drop frame"
+    },
+    {
+     "id": "flow",
+     "label": "SKOTEL FLOW",
+     "role": "output",
+     "does": "mono wbs-ltc-skotel and wbs-ltc-skotel-2"
+    }
+   ],
+   "connections": [
+    [
+     "controls",
+     "counter",
+     "control"
+    ],
+    [
+     "counter",
+     "encode"
+    ],
+    [
+     "encode",
+     "flow"
+    ],
+    [
+     "controls",
+     "user",
+     "control"
+    ],
+    [
+     "user",
+     "encode"
+    ]
+   ]
+  },
+  {
+   "device": "M752R",
+   "title": "Timecode Reader",
+   "plugin": "ltc",
+   "source": [
+    "rust/src/reader.rs",
+    "M452S-Generators rust/src/ltc.rs (git dependency)"
+   ],
+   "blocks": [
+    {
+     "id": "input",
+     "label": "SOURCE CHANNEL",
+     "role": "input",
+     "does": "one channel of the picked flow (default TC100 UTC), read every 20 ms; six readers"
+    },
+    {
+     "id": "decode",
+     "label": "LTC DECODER",
+     "role": "detector",
+     "does": "biphase mark and the sync word give time, user bits, flags and parity; the frame rate heard"
+    },
+    {
+     "id": "levels",
+     "label": "PEAK RMS SCOPE",
+     "role": "meter",
+     "does": "peak, RMS (root mean square) and 480 samples of the wave"
+    },
+    {
+     "id": "lock",
+     "label": "LOCK",
+     "role": "detector",
+     "does": "locked while a word is under 250 ms old"
+    },
+    {
+     "id": "compare",
+     "label": "COMPARE A B",
+     "role": "detector",
+     "does": "readers 1 and 2: the difference in seconds and frames, averaged over 1 s"
+    },
+    {
+     "id": "api",
+     "label": "READING",
+     "role": "output",
+     "does": "in /api/ltc"
+    }
+   ],
+   "connections": [
+    [
+     "input",
+     "decode"
+    ],
+    [
+     "decode",
+     "lock"
+    ],
+    [
+     "lock",
+     "api"
+    ],
+    [
+     "input",
+     "levels"
+    ],
+    [
+     "levels",
+     "api"
+    ],
+    [
+     "lock",
+     "compare"
+    ],
+    [
+     "compare",
+     "api"
+    ]
+   ]
+  },
+  {
+   "device": "M752D",
+   "title": "Clock Distribution Driver",
+   "plugin": "ltc",
+   "source": [
+    "rust/src/cdd.rs",
+    "M452S-Generators rust/src/ltc.rs (git dependency)"
+   ],
+   "blocks": [
+    {
+     "id": "clock",
+     "label": "MXL CLOCK",
+     "role": "generator",
+     "does": "UTC time of day from the TAI (International Atomic Time) clock"
+    },
+    {
+     "id": "encode",
+     "label": "SIGNED LTC",
+     "role": "generator",
+     "does": "30 fps with the drive number in the user bits; two drives"
+    },
+    {
+     "id": "drive",
+     "label": "DRIVE FLOW",
+     "role": "output",
+     "does": "mono wbs-ltc-cdd-1 and -2, with their AES67 transmitters"
+    },
+    {
+     "id": "returns",
+     "label": "16 RETURNS",
+     "role": "input",
+     "does": "one channel of a flow for each line, sixteen lines a drive, read every 20 ms"
+    },
+    {
+     "id": "decode",
+     "label": "LTC DECODERS",
+     "role": "detector",
+     "does": "a decoder for each return, and its RMS (root mean square) level"
+    },
+    {
+     "id": "judge",
+     "label": "LINE VERDICT",
+     "role": "detector",
+     "does": "ok, no signal (under -60 dBFS), no LTC, feedback, double, cross, foreign, late (over 500 ms) or frozen (over 1 s)"
+    },
+    {
+     "id": "hold",
+     "label": "ALARM HOLD",
+     "role": "processor",
+     "does": "a fault shows after 3 s, an ok after 1 s"
+    },
+    {
+     "id": "alarm",
+     "label": "LINE ALARM",
+     "role": "output",
+     "does": "the state of each line and the alarm, in /api/ltc"
+    }
+   ],
+   "connections": [
+    [
+     "clock",
+     "encode"
+    ],
+    [
+     "encode",
+     "drive"
+    ],
+    [
+     "returns",
+     "decode"
+    ],
+    [
+     "decode",
+     "judge"
+    ],
+    [
+     "judge",
+     "hold"
+    ],
+    [
+     "hold",
+     "alarm"
+    ],
+    [
+     "clock",
+     "judge",
+     "control"
+    ]
+   ]
+  },
+  {
+   "device": "M752S",
+   "title": "NRC Time Signal",
+   "plugin": "ltc",
+   "source": [
+    "rust/src/nrc.rs",
+    "M452S-Generators rust/src/nrc.rs (git dependency)"
+   ],
+   "blocks": [
+    {
+     "id": "clock",
+     "label": "LOCAL TIME",
+     "role": "generator",
+     "does": "local seconds of the day from the TAI (International Atomic Time) clock"
+    },
+    {
+     "id": "schedule",
+     "label": "PIP SCHEDULE",
+     "role": "control",
+     "does": "each hour, or each minute: pips at seconds 40 to 49, silence, then the dash on the mark"
+    },
+    {
+     "id": "tone",
+     "label": "TONE GENERATOR",
+     "role": "generator",
+     "does": "785 Hz pips of 0.3 s and an 880 Hz dash of 1 s, level 0.25, 3 ms ramps"
+    },
+    {
+     "id": "flow",
+     "label": "NRC FLOW",
+     "role": "output",
+     "does": "mono wbs-ltc-nrc, with its AES67 transmitter"
+    }
+   ],
+   "connections": [
+    [
+     "clock",
+     "tone"
+    ],
+    [
+     "tone",
+     "flow"
+    ],
+    [
+     "schedule",
+     "tone",
+     "control"
+    ]
+   ]
+  },
+  {
+   "device": "M752A",
+   "title": "NRC Announcer",
+   "plugin": "ltc",
+   "source": [
+    "rust/src/nrc_voice.rs",
+    "web/nrc-announcer.ts"
+   ],
+   "blocks": [
+    {
+     "id": "mark",
+     "label": "NEXT MARK",
+     "role": "control",
+     "does": "the M752S mark, each hour or minute"
+    },
+    {
+     "id": "sentence",
+     "label": "SENTENCE",
+     "role": "processor",
+     "does": "At the tone, the time will be exactly hours and minutes"
+    },
+    {
+     "id": "speech",
+     "label": "ESPEAK VOICE",
+     "role": "generator",
+     "does": "libespeak-ng in the Tap, on Linux; made 1 s before it is said"
+    },
+    {
+     "id": "resample",
+     "label": "RESAMPLE 48K",
+     "role": "processor",
+     "does": "linear interpolation to 48 kHz, peak set to 0.25"
+    },
+    {
+     "id": "player",
+     "label": "SPEAK AT 32",
+     "role": "delay",
+     "does": "starts at second 32 of the last minute"
+    },
+    {
+     "id": "flow",
+     "label": "VOICE FLOW",
+     "role": "output",
+     "does": "mono wbs-ltc-nrc-voice, with its AES67 transmitter"
+    },
+    {
+     "id": "page",
+     "label": "PAGE VOICE",
+     "role": "output",
+     "does": "the page says the same sentence with the browser's speechSynthesis (en-CA), not in a flow"
+    }
+   ],
+   "connections": [
+    [
+     "mark",
+     "sentence",
+     "control"
+    ],
+    [
+     "sentence",
+     "speech"
+    ],
+    [
+     "speech",
+     "resample"
+    ],
+    [
+     "resample",
+     "player"
+    ],
+    [
+     "player",
+     "flow"
+    ],
+    [
+     "sentence",
+     "page"
+    ]
+   ]
+  },
+  {
+   "device": "M752G SC",
+   "title": "Subcarrier \u00f71000 reference tone",
+   "plugin": "ltc",
+   "source": [
+    "rust/src/subcarrier.rs"
+   ],
+   "blocks": [
+    {
+     "id": "clock",
+     "label": "MXL CLOCK",
+     "role": "generator",
+     "does": "phase taken from the sample number since the TAI (International Atomic Time) epoch"
+    },
+    {
+     "id": "on",
+     "label": "ON",
+     "role": "switch",
+     "does": "makes or closes the flow",
+     "parameters": [
+      "ltc/subcarrier/on"
+     ]
+    },
+    {
+     "id": "oscillator",
+     "label": "SINE 3579.545 HZ",
+     "role": "generator",
+     "does": "315000 / 88 Hz, the NTSC colour subcarrier divided by 1000"
+    },
+    {
+     "id": "level",
+     "label": "LEVEL",
+     "role": "gain",
+     "does": "-80 to 0 dBFS, default -18",
+     "parameters": [
+      "ltc/subcarrier/level"
+     ]
+    },
+    {
+     "id": "flow",
+     "label": "SUBCARRIER FLOW",
+     "role": "output",
+     "does": "mono wbs-ltc-subcarrier, with its AES67 transmitter"
+    }
+   ],
+   "connections": [
+    [
+     "clock",
+     "oscillator"
+    ],
+    [
+     "oscillator",
+     "level"
+    ],
+    [
+     "level",
+     "flow"
+    ],
+    [
+     "on",
+     "oscillator",
+     "control"
+    ]
+   ]
+  }
+ ]
+}

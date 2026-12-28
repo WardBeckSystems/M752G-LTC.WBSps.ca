@@ -46,7 +46,8 @@
       "resources": [
         "ResourceList",
         "DeviceInfo",
-        "State"
+        "State",
+        "X-Blocks"
       ],
       "parameters": [
         {
@@ -100,6 +101,456 @@
         {
           "path": "ltc/subcarrier/on",
           "kind": "bool"
+        }
+      ],
+      "blocks": [
+        {
+          "name": "M752G/clock",
+          "label": "MXL CLOCK",
+          "role": "generator",
+          "parameters": []
+        },
+        {
+          "name": "M752G/reference",
+          "label": "TIME REFERENCE",
+          "role": "processor",
+          "parameters": []
+        },
+        {
+          "name": "M752G/start",
+          "label": "START",
+          "role": "switch",
+          "parameters": [
+            "ltc/29df/computer/active",
+            "ltc/29df/offset/active",
+            "ltc/29df/utc/active",
+            "ltc/59df/computer/active",
+            "ltc/59df/offset/active",
+            "ltc/59df/utc/active",
+            "ltc/N/computer/active",
+            "ltc/N/offset/active",
+            "ltc/N/tai/active",
+            "ltc/N/utc/active"
+          ]
+        },
+        {
+          "name": "M752G/word",
+          "label": "80 BIT WORD",
+          "role": "processor",
+          "parameters": []
+        },
+        {
+          "name": "M752G/biphase",
+          "label": "BIPHASE ENCODE",
+          "role": "generator",
+          "parameters": []
+        },
+        {
+          "name": "M752G/flows",
+          "label": "LTC FLOWS",
+          "role": "output",
+          "parameters": []
+        },
+        {
+          "name": "M752G SKOTEL/controls",
+          "label": "SKOTEL KEYS",
+          "role": "control",
+          "parameters": []
+        },
+        {
+          "name": "M752G SKOTEL/counter",
+          "label": "TIME COUNTER",
+          "role": "generator",
+          "parameters": []
+        },
+        {
+          "name": "M752G SKOTEL/user",
+          "label": "USER BITS",
+          "role": "processor",
+          "parameters": []
+        },
+        {
+          "name": "M752G SKOTEL/encode",
+          "label": "LTC ENCODE",
+          "role": "generator",
+          "parameters": []
+        },
+        {
+          "name": "M752G SKOTEL/flow",
+          "label": "SKOTEL FLOW",
+          "role": "output",
+          "parameters": []
+        },
+        {
+          "name": "M752R/input",
+          "label": "SOURCE CHANNEL",
+          "role": "input",
+          "parameters": []
+        },
+        {
+          "name": "M752R/decode",
+          "label": "LTC DECODER",
+          "role": "detector",
+          "parameters": []
+        },
+        {
+          "name": "M752R/levels",
+          "label": "PEAK RMS SCOPE",
+          "role": "meter",
+          "parameters": []
+        },
+        {
+          "name": "M752R/lock",
+          "label": "LOCK",
+          "role": "detector",
+          "parameters": []
+        },
+        {
+          "name": "M752R/compare",
+          "label": "COMPARE A B",
+          "role": "detector",
+          "parameters": []
+        },
+        {
+          "name": "M752R/api",
+          "label": "READING",
+          "role": "output",
+          "parameters": []
+        },
+        {
+          "name": "M752D/clock",
+          "label": "MXL CLOCK",
+          "role": "generator",
+          "parameters": []
+        },
+        {
+          "name": "M752D/encode",
+          "label": "SIGNED LTC",
+          "role": "generator",
+          "parameters": []
+        },
+        {
+          "name": "M752D/drive",
+          "label": "DRIVE FLOW",
+          "role": "output",
+          "parameters": []
+        },
+        {
+          "name": "M752D/returns",
+          "label": "16 RETURNS",
+          "role": "input",
+          "parameters": []
+        },
+        {
+          "name": "M752D/decode",
+          "label": "LTC DECODERS",
+          "role": "detector",
+          "parameters": []
+        },
+        {
+          "name": "M752D/judge",
+          "label": "LINE VERDICT",
+          "role": "detector",
+          "parameters": []
+        },
+        {
+          "name": "M752D/hold",
+          "label": "ALARM HOLD",
+          "role": "processor",
+          "parameters": []
+        },
+        {
+          "name": "M752D/alarm",
+          "label": "LINE ALARM",
+          "role": "output",
+          "parameters": []
+        },
+        {
+          "name": "M752S/clock",
+          "label": "LOCAL TIME",
+          "role": "generator",
+          "parameters": []
+        },
+        {
+          "name": "M752S/schedule",
+          "label": "PIP SCHEDULE",
+          "role": "control",
+          "parameters": []
+        },
+        {
+          "name": "M752S/tone",
+          "label": "TONE GENERATOR",
+          "role": "generator",
+          "parameters": []
+        },
+        {
+          "name": "M752S/flow",
+          "label": "NRC FLOW",
+          "role": "output",
+          "parameters": []
+        },
+        {
+          "name": "M752A/mark",
+          "label": "NEXT MARK",
+          "role": "control",
+          "parameters": []
+        },
+        {
+          "name": "M752A/sentence",
+          "label": "SENTENCE",
+          "role": "processor",
+          "parameters": []
+        },
+        {
+          "name": "M752A/speech",
+          "label": "ESPEAK VOICE",
+          "role": "generator",
+          "parameters": []
+        },
+        {
+          "name": "M752A/resample",
+          "label": "RESAMPLE 48K",
+          "role": "processor",
+          "parameters": []
+        },
+        {
+          "name": "M752A/player",
+          "label": "SPEAK AT 32",
+          "role": "delay",
+          "parameters": []
+        },
+        {
+          "name": "M752A/flow",
+          "label": "VOICE FLOW",
+          "role": "output",
+          "parameters": []
+        },
+        {
+          "name": "M752A/page",
+          "label": "PAGE VOICE",
+          "role": "output",
+          "parameters": []
+        },
+        {
+          "name": "M752G SC/clock",
+          "label": "MXL CLOCK",
+          "role": "generator",
+          "parameters": []
+        },
+        {
+          "name": "M752G SC/on",
+          "label": "ON",
+          "role": "switch",
+          "parameters": [
+            "ltc/subcarrier/on"
+          ]
+        },
+        {
+          "name": "M752G SC/oscillator",
+          "label": "SINE 3579.545 HZ",
+          "role": "generator",
+          "parameters": []
+        },
+        {
+          "name": "M752G SC/level",
+          "label": "LEVEL",
+          "role": "gain",
+          "parameters": [
+            "ltc/subcarrier/level"
+          ]
+        },
+        {
+          "name": "M752G SC/flow",
+          "label": "SUBCARRIER FLOW",
+          "role": "output",
+          "parameters": []
+        }
+      ],
+      "connections": [
+        {
+          "source": "M752G/clock",
+          "destination": "M752G/reference",
+          "control": false
+        },
+        {
+          "source": "M752G/reference",
+          "destination": "M752G/word",
+          "control": false
+        },
+        {
+          "source": "M752G/word",
+          "destination": "M752G/biphase",
+          "control": false
+        },
+        {
+          "source": "M752G/biphase",
+          "destination": "M752G/flows",
+          "control": false
+        },
+        {
+          "source": "M752G/start",
+          "destination": "M752G/word",
+          "control": true
+        },
+        {
+          "source": "M752G SKOTEL/controls",
+          "destination": "M752G SKOTEL/counter",
+          "control": true
+        },
+        {
+          "source": "M752G SKOTEL/counter",
+          "destination": "M752G SKOTEL/encode",
+          "control": false
+        },
+        {
+          "source": "M752G SKOTEL/encode",
+          "destination": "M752G SKOTEL/flow",
+          "control": false
+        },
+        {
+          "source": "M752G SKOTEL/controls",
+          "destination": "M752G SKOTEL/user",
+          "control": true
+        },
+        {
+          "source": "M752G SKOTEL/user",
+          "destination": "M752G SKOTEL/encode",
+          "control": false
+        },
+        {
+          "source": "M752R/input",
+          "destination": "M752R/decode",
+          "control": false
+        },
+        {
+          "source": "M752R/decode",
+          "destination": "M752R/lock",
+          "control": false
+        },
+        {
+          "source": "M752R/lock",
+          "destination": "M752R/api",
+          "control": false
+        },
+        {
+          "source": "M752R/input",
+          "destination": "M752R/levels",
+          "control": false
+        },
+        {
+          "source": "M752R/levels",
+          "destination": "M752R/api",
+          "control": false
+        },
+        {
+          "source": "M752R/lock",
+          "destination": "M752R/compare",
+          "control": false
+        },
+        {
+          "source": "M752R/compare",
+          "destination": "M752R/api",
+          "control": false
+        },
+        {
+          "source": "M752D/clock",
+          "destination": "M752D/encode",
+          "control": false
+        },
+        {
+          "source": "M752D/encode",
+          "destination": "M752D/drive",
+          "control": false
+        },
+        {
+          "source": "M752D/returns",
+          "destination": "M752D/decode",
+          "control": false
+        },
+        {
+          "source": "M752D/decode",
+          "destination": "M752D/judge",
+          "control": false
+        },
+        {
+          "source": "M752D/judge",
+          "destination": "M752D/hold",
+          "control": false
+        },
+        {
+          "source": "M752D/hold",
+          "destination": "M752D/alarm",
+          "control": false
+        },
+        {
+          "source": "M752D/clock",
+          "destination": "M752D/judge",
+          "control": true
+        },
+        {
+          "source": "M752S/clock",
+          "destination": "M752S/tone",
+          "control": false
+        },
+        {
+          "source": "M752S/tone",
+          "destination": "M752S/flow",
+          "control": false
+        },
+        {
+          "source": "M752S/schedule",
+          "destination": "M752S/tone",
+          "control": true
+        },
+        {
+          "source": "M752A/mark",
+          "destination": "M752A/sentence",
+          "control": true
+        },
+        {
+          "source": "M752A/sentence",
+          "destination": "M752A/speech",
+          "control": false
+        },
+        {
+          "source": "M752A/speech",
+          "destination": "M752A/resample",
+          "control": false
+        },
+        {
+          "source": "M752A/resample",
+          "destination": "M752A/player",
+          "control": false
+        },
+        {
+          "source": "M752A/player",
+          "destination": "M752A/flow",
+          "control": false
+        },
+        {
+          "source": "M752A/sentence",
+          "destination": "M752A/page",
+          "control": false
+        },
+        {
+          "source": "M752G SC/clock",
+          "destination": "M752G SC/oscillator",
+          "control": false
+        },
+        {
+          "source": "M752G SC/oscillator",
+          "destination": "M752G SC/level",
+          "control": false
+        },
+        {
+          "source": "M752G SC/level",
+          "destination": "M752G SC/flow",
+          "control": false
+        },
+        {
+          "source": "M752G SC/on",
+          "destination": "M752G SC/oscillator",
+          "control": true
         }
       ]
     }

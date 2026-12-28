@@ -1,5 +1,132 @@
 # M752G and M752R: the timecode generators and the timecode reader
 
+<!-- made:blocks -->
+## Block diagrams
+
+Solid lines: audio or data. Dotted lines: side chain or control. What each block does: [BLOCKS.md](BLOCKS.md).
+
+### M752G Timecode Generators (TAI, 24 to 100 fps)
+
+```mermaid
+flowchart LR
+    M752G__clock(["MXL CLOCK"])
+    M752G__reference["TIME REFERENCE"]
+    M752G__start{{"START"}}
+    M752G__word["80 BIT WORD"]
+    M752G__biphase(["BIPHASE ENCODE"])
+    M752G__flows(["LTC FLOWS"])
+    M752G__clock --> M752G__reference
+    M752G__reference --> M752G__word
+    M752G__word --> M752G__biphase
+    M752G__biphase --> M752G__flows
+    M752G__start -.-> M752G__word
+```
+
+### M752G SKOTEL Timecode Generator, SKOTEL
+
+```mermaid
+flowchart LR
+    M752G_SKOTEL__controls[["SKOTEL KEYS"]]
+    M752G_SKOTEL__counter(["TIME COUNTER"])
+    M752G_SKOTEL__user["USER BITS"]
+    M752G_SKOTEL__encode(["LTC ENCODE"])
+    M752G_SKOTEL__flow(["SKOTEL FLOW"])
+    M752G_SKOTEL__controls -.-> M752G_SKOTEL__counter
+    M752G_SKOTEL__counter --> M752G_SKOTEL__encode
+    M752G_SKOTEL__encode --> M752G_SKOTEL__flow
+    M752G_SKOTEL__controls -.-> M752G_SKOTEL__user
+    M752G_SKOTEL__user --> M752G_SKOTEL__encode
+```
+
+### M752R Timecode Reader
+
+```mermaid
+flowchart LR
+    M752R__input(["SOURCE CHANNEL"])
+    M752R__decode>"LTC DECODER"]
+    M752R__levels>"PEAK RMS SCOPE"]
+    M752R__lock>"LOCK"]
+    M752R__compare>"COMPARE A B"]
+    M752R__api(["READING"])
+    M752R__input --> M752R__decode
+    M752R__decode --> M752R__lock
+    M752R__lock --> M752R__api
+    M752R__input --> M752R__levels
+    M752R__levels --> M752R__api
+    M752R__lock --> M752R__compare
+    M752R__compare --> M752R__api
+```
+
+### M752D Clock Distribution Driver
+
+```mermaid
+flowchart LR
+    M752D__clock(["MXL CLOCK"])
+    M752D__encode(["SIGNED LTC"])
+    M752D__drive(["DRIVE FLOW"])
+    M752D__returns(["16 RETURNS"])
+    M752D__decode>"LTC DECODERS"]
+    M752D__judge>"LINE VERDICT"]
+    M752D__hold["ALARM HOLD"]
+    M752D__alarm(["LINE ALARM"])
+    M752D__clock --> M752D__encode
+    M752D__encode --> M752D__drive
+    M752D__returns --> M752D__decode
+    M752D__decode --> M752D__judge
+    M752D__judge --> M752D__hold
+    M752D__hold --> M752D__alarm
+    M752D__clock -.-> M752D__judge
+```
+
+### M752S NRC Time Signal
+
+```mermaid
+flowchart LR
+    M752S__clock(["LOCAL TIME"])
+    M752S__schedule[["PIP SCHEDULE"]]
+    M752S__tone(["TONE GENERATOR"])
+    M752S__flow(["NRC FLOW"])
+    M752S__clock --> M752S__tone
+    M752S__tone --> M752S__flow
+    M752S__schedule -.-> M752S__tone
+```
+
+### M752A NRC Announcer
+
+```mermaid
+flowchart LR
+    M752A__mark[["NEXT MARK"]]
+    M752A__sentence["SENTENCE"]
+    M752A__speech(["ESPEAK VOICE"])
+    M752A__resample["RESAMPLE 48K"]
+    M752A__player["SPEAK AT 32"]
+    M752A__flow(["VOICE FLOW"])
+    M752A__page(["PAGE VOICE"])
+    M752A__mark -.-> M752A__sentence
+    M752A__sentence --> M752A__speech
+    M752A__speech --> M752A__resample
+    M752A__resample --> M752A__player
+    M752A__player --> M752A__flow
+    M752A__sentence --> M752A__page
+```
+
+### M752G SC Subcarrier ÷1000 reference tone
+
+```mermaid
+flowchart LR
+    M752G_SC__clock(["MXL CLOCK"])
+    M752G_SC__on{{"ON"}}
+    M752G_SC__oscillator(["SINE 3579.545 HZ"])
+    M752G_SC__level[/"LEVEL"\]
+    M752G_SC__flow(["SUBCARRIER FLOW"])
+    M752G_SC__clock --> M752G_SC__oscillator
+    M752G_SC__oscillator --> M752G_SC__level
+    M752G_SC__level --> M752G_SC__flow
+    M752G_SC__on -.-> M752G_SC__oscillator
+```
+
+<!-- /made:blocks -->
+
 <!-- made:top -->
 | Module | What it does | Live module | Archive document | Core code |
 |---|---|---|---|---|

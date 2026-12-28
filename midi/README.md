@@ -15,7 +15,9 @@ Draft, under the development manufacturer identifier 7D. Written by `tools/midi2
 
 ## ltc (bucket TIMING, 13)
 
-Profile `7D 00 00 0D 01`. Resources: ResourceList, DeviceInfo, State.
+Profile `7D 00 00 0D 01`. Resources: ResourceList, DeviceInfo, State, X-Blocks.
+
+Blocks and connections: [BLOCKS.md](../BLOCKS.md).
 
 | Parameter | Kind |
 |---|---|
