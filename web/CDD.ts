@@ -17,7 +17,7 @@
  * - The dot alarm (big yellow, blinking) while a line is in fault; ALARM OFF silences it until all are ok again.
  * - `PWR` (power): lit while the Tap answers.
  *
- * The Tap judges (LTC.WBSps.ca/rust/src/cdd.rs): FEEDBACK, DOUBLE, CROSS, FOREIGN, LATE, FROZEN, NO LTC, NO SIGNAL. A
+ * The Tap judges (SUB MODULE - LTC.WBSps.ca/rust/src/cdd.rs): FEEDBACK, DOUBLE, CROSS, FOREIGN, LATE, FROZEN, NO LTC, NO SIGNAL. A
  * fault shows only after it held 3 seconds (MXL is slow).
  *
  * Why a separate file: the M752D is one module, apart from the generators (index.ts). index.ts calls `cddHtml`,

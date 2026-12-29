@@ -35,7 +35,7 @@
  *                  "the Skotel should be below the desk clock"; was between 60 and 100 frames per second), the SKOTEL TCG-80: four banks
  *                  of red digits, thumbwheels to set the start, SET TIME, RUN / HOLD (SKOTEL.ts). Two side by side.
  *
- * The Tap makes the timecode (LTC.WBSps.ca/rust, wbs_generators::ltc). The screen of a running generator counts from
+ * The Tap makes the timecode (SUB MODULE - LTC.WBSps.ca/rust, wbs_generators::ltc). The screen of a running generator counts from
  * the clock of this computer, with the rules of the Tap. Without the Tap, the RUN keys are dim.
  */
 

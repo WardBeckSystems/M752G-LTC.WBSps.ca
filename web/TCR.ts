@@ -23,7 +23,7 @@
  *              goes deep into the circuit weeds").
  *   BITS       The 80 bits of the last word, five rows of 16, bit 0 top left: lit = 1. The sync word (the last row)
  *              is amber.
- * The Tap decodes (LTC.WBSps.ca/rust reader.rs, wbs_generators::ltc::Decoder). This file draws what it tells.
+ * The Tap decodes (SUB MODULE - LTC.WBSps.ca/rust reader.rs, wbs_generators::ltc::Decoder). This file draws what it tells.
  */
 
 import { racks } from '../../src/audio/engine/racks';

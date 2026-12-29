@@ -1,5 +1,5 @@
 /*! Copyright (c) 2016 Tony Kuzub, contributor and maintainer (i@like.audio). Licensed under the Apache License, Version 2.0 (http://www.apache.org/licenses/LICENSE-2.0). Ward-Beck Systems is a trademark (Ward-Beck.com - Ward-Beck.ca). */
-/* The LTC rack (LTC.WBSps.ca/web/index.ts): seven TC modules, three generators each, a green timecode screen a
+/* The LTC rack (SUB MODULE - LTC.WBSps.ca/web/index.ts): seven TC modules, three generators each, a green timecode screen a
    generator, the UTC one's NTP lamp beside its legend, the OFFSET pick a red screen under its timecode. */
 .ltc-mod { display: flex; flex-direction: column; }
 .ltc-mod .ltc-gen { position: relative; flex: 1 1 0; max-height: 220px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; padding: 10px 6px 12px; }

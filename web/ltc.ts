@@ -1,6 +1,6 @@
 /*! Copyright (c) 2016 Tony Kuzub, contributor and maintainer (i@like.audio). Licensed under the Apache License, Version 2.0 (http://www.apache.org/licenses/LICENSE-2.0). Ward-Beck Systems is a trademark (Ward-Beck.com - Ward-Beck.ca). */
 /**
- * The client of the LTC (Linear Timecode) generators in the Tap (Ward-Beck Audio Tap LTC.WBSps.ca/rust, /api/ltc):
+ * The client of the LTC (Linear Timecode) generators in the Tap (Ward-Beck Audio Tap SUB MODULE - LTC.WBSps.ca/rust, /api/ltc):
  * seven rates × UTC (Coordinated Universal Time) / COMPUTER / OFFSET. Each generator is a mono 48 kilohertz flow
  * wbs-ltc-<rate>-<reference> with its own AES67 (Audio Engineering Society standard 67) transmitter (.161 … .181).
  *
