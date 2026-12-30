@@ -95,7 +95,7 @@ html.tcr-page-on, html.tcr-page-on body { margin: 0; height: 100%; background: #
 .cdd-mod .cdd-line { display: flex; flex-direction: column; align-items: center; gap: 3px; min-height: 24px; padding: 3px 0; border: 1px solid transparent; border-radius: 3px; background: none; cursor: pointer; }
 .cdd-mod .cdd-line .ir-led { width: 12px; height: 12px; }
 .cdd-mod .cdd-line.cdd-picked { border-color: var(--wbs-ink, #e6eaee); }
-.cdd-mod .cdd-fault { animation: cdd-blink 0.8s steps(2, start) infinite; }
+.cdd-mod .cdd-fault { animation: cdd-blink 0.5s steps(2, start) infinite; }
 @keyframes cdd-blink { to { opacity: 0.35; } }
 @media (prefers-reduced-motion: reduce) { .cdd-mod .cdd-fault { animation: none; } }
 .cdd-mod .cdd-rx { width: 100%; }
