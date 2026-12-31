@@ -822,63 +822,7 @@ Hold the model number M752G for 0.6 s: the board opens.
 <!-- made:use -->
 Open the XTM at [#ltc](https://xtm.wbsps.ca/#ltc) and [#tcreaders](https://xtm.wbsps.ca/#tcreaders). The [Ward-Beck Audio Tap](https://github.com/WardBeckSystems/Ward-Beck-Audio-Tap) must run on the same computer.
 
-**M752G Timecode Generator, TAI**
-
-1. WATCH RUN. It is always on.
-2. WATCH LEAP: how far atomic time leads.
-3. WATCH TAI count.
-
-**M752G Timecode Generator, 24 fps, M752G Timecode Generator, 25 fps, M752G Timecode Generator, 29.97 DF fps, M752G Timecode Generator, 30 fps, M752G Timecode Generator, 59.94 DF fps and M752G Timecode Generator, 60 fps**
-
-1. PUSH RUN at UTC, COMPUTER TIME or OFFSET.
-2. PICK the zone on the OFFSET screen.
-3. TURN speakers down: timecode is a loud buzz.
-4. PUSH LISTEN once: a warning shows.
-5. PUSH LISTEN again to hear the code.
-6. WATCH the big frame digits count.
-
-**M752G Timecode Generator, 100 fps**
-
-1. WATCH RUN at UTC. It is always on.
-2. PUSH RUN at COMPUTER TIME or OFFSET.
-3. PICK the zone on the OFFSET screen.
-4. TURN speakers down: timecode is a loud buzz.
-5. PUSH LISTEN once: a warning shows.
-6. PUSH LISTEN again to hear the code.
-7. WATCH the big frame digits count.
-
-**M752G Timecode Generator, SKOTEL**
-
-1. PUSH POWER if the digits are dark.
-2. TURN the wheels to the start time.
-3. TURN the red knob to LINE.
-4. PUSH SET TIME to load the wheels.
-5. SET the toggle to RUN.
-6. WATCH the FRAME digits count.
-
-**M752R Timecode Reader**
-
-1. PICK the timecode at RECEIVER.
-2. WATCH LOCK light. RATE shows the rate.
-3. PICK another timecode at RECEIVER 2.
-4. WATCH OFFSET 2 - 1: the difference.
-5. PUSH POP OUT for a big screen.
-6. WATCH TIMECODE count in green.
-
-**M752D Clock Distribution Driver**
-
-1. PUSH DRIVE: its timecode goes out.
-2. PUSH a FAILURE lamp to pick a line.
-3. PICK what comes back at RETURN.
-4. PUSH ALARM OFF to quiet the alarm.
-5. WATCH the lamp: green ok, red a fault.
-
-**M752S NRC Time Signal**
-
-1. PUSH HOUR or MINUTE: where the mark is.
-2. PUSH ON: its flow goes out.
-3. SOUND CARD lit: this computer plays the person and the tones, mixed.
-4. WATCH TO THE MARK count down.
+The steps of each job are in the [Manual](#manual).
 <!-- /made:use -->
 
 ## Controls
