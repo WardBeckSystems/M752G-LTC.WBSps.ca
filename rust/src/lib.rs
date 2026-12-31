@@ -64,8 +64,8 @@ use writer::write_loop;
 use serde_json::{json, Map, Value};
 use std::sync::atomic::{AtomicBool, AtomicI64, Ordering};
 use std::sync::{Mutex, OnceLock};
-use wbs_generators::ltc::{Ltc, Rate, DAY_S, RATES};
-use wbs_mxl::{current_tai_ns, TAI_OFFSET_SEC};
+use wbs_generators::ltc::{Ltc, Rate, DAY_SECONDS, RATES};
+use wbs_mxl::{current_tai_nanoseconds, TAI_OFFSET_SECONDS};
 
 /// The sample rate of each LTC flow, in hertz. Why: the flows, the encoder and skotel.rs use this rate.
 pub const SAMPLE_RATE: u32 = 48_000;
@@ -167,7 +167,7 @@ fn shift(rate_index: usize, reference: &str) -> i64 {
     match reference {
         "computer" => shared.local.load(Ordering::Relaxed),
         "offset" => shared.offset[rate_index].load(Ordering::Relaxed),
-        "tai" => TAI_OFFSET_SEC as i64,
+        "tai" => TAI_OFFSET_SECONDS as i64,
         _ => 0,
     }
 }
@@ -176,14 +176,14 @@ fn shift(rate_index: usize, reference: &str) -> i64 {
 ///
 /// Why: the encoder makes the timecode from the sample of the day.
 fn day_sample(tai_sample: u64, shift: i64) -> u64 {
-    let day = (DAY_S * SAMPLES_PER_SECOND) as i128;
-    let utc = tai_sample as i128 - (TAI_OFFSET_SEC as i128) * SAMPLES_PER_SECOND as i128;
+    let day = (DAY_SECONDS * SAMPLES_PER_SECOND) as i128;
+    let utc = tai_sample as i128 - (TAI_OFFSET_SECONDS as i128) * SAMPLES_PER_SECOND as i128;
     (utc + shift as i128 * SAMPLES_PER_SECOND as i128).rem_euclid(day) as u64
 }
 
 /// Gives the TAI media clock now, in samples. Why: the writer, the status and skotel.rs all count from it.
 fn now_sample() -> u64 {
-    (current_tai_ns() as u128 * SAMPLES_PER_SECOND as u128 / 1_000_000_000) as u64
+    (current_tai_nanoseconds() as u128 * SAMPLES_PER_SECOND as u128 / 1_000_000_000) as u64
 }
 
 /// True after `start`. Why: the devices and the status show if the generators run.
@@ -367,7 +367,7 @@ pub fn post(request: &Map<String, Value>) -> Result<Value, String> {
         }
         clocks().offset[rate_index].store(seconds, Ordering::Relaxed);
         save();
-        wbs_log::info("ltc", &format!("{} OFFSET = UTC {}", RATES[rate_index].model, offset_text(seconds)));
+        wbs_log::information("ltc", &format!("{} OFFSET = UTC {}", RATES[rate_index].model, offset_text(seconds)));
     }
     Ok(status())
 }
@@ -380,10 +380,10 @@ mod tests {
     #[test]
     fn day_samples_and_slots() {
         // TAI 37 seconds after a UTC midnight is sample 0 of the UTC day. +05:30 is 19800 seconds later.
-        let tai_sample = (DAY_S * 20_000 + 37) * SAMPLES_PER_SECOND;
+        let tai_sample = (DAY_SECONDS * 20_000 + 37) * SAMPLES_PER_SECOND;
         assert_eq!(day_sample(tai_sample, 0), 0);
         assert_eq!(day_sample(tai_sample, 19_800), 19_800 * SAMPLES_PER_SECOND);
-        assert_eq!(day_sample(tai_sample, -3_600), (DAY_S - 3_600) * SAMPLES_PER_SECOND);
+        assert_eq!(day_sample(tai_sample, -3_600), (DAY_SECONDS - 3_600) * SAMPLES_PER_SECOND);
         assert_eq!(transmitter_slot("wbs-ltc-24-utc"), Some(0));
         assert_eq!(transmitter_slot("wbs-ltc-100-offset"), Some(20));
         assert_eq!(offset_text(-12_600), "-03:30");

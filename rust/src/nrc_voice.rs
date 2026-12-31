@@ -147,17 +147,17 @@ fn run() {
         if on != flow.is_some() {
             if on {
                 let media_engine = engine();
-                let made = std::sync::Arc::new(MxlFlow::new(&media_engine.shm_base_dir(), &media_engine.domain_id(), FLOW, LABEL, SAMPLE_RATE, 1, SAMPLES_PER_SECOND as usize * 2, 256, "generator"));
+                let made = std::sync::Arc::new(MxlFlow::new(&media_engine.shared_memory_base_folder(), &media_engine.domain_id(), FLOW, LABEL, SAMPLE_RATE, 1, SAMPLES_PER_SECOND as usize * 2, 256, "generator"));
                 made.ensure_open();
                 wbs_mxl::register_flow(made.clone());
                 flow = Some(made);
                 nrc::transmitter(FLOW, true);
-                wbs_log::info("ltc", &format!("{LABEL} on ({FLOW})"));
+                wbs_log::information("ltc", &format!("{LABEL} on ({FLOW})"));
             } else if let Some(closing) = flow.take() {
                 nrc::transmitter(FLOW, false);
                 wbs_mxl::unregister_flow(FLOW);
                 closing.close();
-                wbs_log::info("ltc", &format!("{LABEL} off"));
+                wbs_log::information("ltc", &format!("{LABEL} off"));
             }
             cursor = now_sample();
         }

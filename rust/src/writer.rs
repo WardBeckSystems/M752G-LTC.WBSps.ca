@@ -51,17 +51,17 @@ fn switch(generator: &mut Generator, on: bool) {
     };
     if on {
         let media_engine = engine();
-        let flow = Arc::new(MxlFlow::new(&media_engine.shm_base_dir(), &media_engine.domain_id(), &id, &label(&rate, generator.reference), SAMPLE_RATE, 1, SAMPLES_PER_SECOND as usize * RING_SECONDS, 256, "generator"));
+        let flow = Arc::new(MxlFlow::new(&media_engine.shared_memory_base_folder(), &media_engine.domain_id(), &id, &label(&rate, generator.reference), SAMPLE_RATE, 1, SAMPLES_PER_SECOND as usize * RING_SECONDS, 256, "generator"));
         flow.ensure_open();
         wbs_mxl::register_flow(flow.clone());
         generator.flow = Some(flow);
         transmitter(true);
-        wbs_log::info("ltc", &format!("{} {} started ({id})", rate.model, generator.reference.to_uppercase()));
+        wbs_log::information("ltc", &format!("{} {} started ({id})", rate.model, generator.reference.to_uppercase()));
     } else if let Some(flow) = generator.flow.take() {
         transmitter(false);
         wbs_mxl::unregister_flow(&id);
         flow.close();
-        wbs_log::info("ltc", &format!("{} {} stopped", rate.model, generator.reference.to_uppercase()));
+        wbs_log::information("ltc", &format!("{} {} stopped", rate.model, generator.reference.to_uppercase()));
     }
 }
 
@@ -72,7 +72,7 @@ pub(crate) fn write_loop() {
     let mut generators: Vec<Generator> = (0..GENERATORS)
         .map(|generator| { let (rate_index, reference) = generator_of(generator); Generator { generator, rate_index, reference, ltc: Ltc::new(RATES[rate_index], SAMPLE_RATE), flow: None } })
         .collect();
-    wbs_log::info("ltc", "LTC generators ready (48 kHz mono; each runs while its START is on)");
+    wbs_log::information("ltc", "LTC generators ready (48 kHz mono; each runs while its START is on)");
     let mut cursor = now_sample().saturating_sub(SAMPLES_PER_SECOND / 100);
     let mut block = vec![0.0f64; MAXIMUM_BLOCK as usize];
     loop {

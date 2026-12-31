@@ -10,5 +10,5 @@ fn main() {
     let words = Decoder::new(wbs_ltc::SAMPLE_RATE).push(&pcm);
     let last = words.last().expect("no timecode read");
     println!("{}: {} words read, the last is {}", wbs_ltc::flow_id(rate, "utc"), words.len(), last.tc);
-    assert_eq!((last.tc.h, last.tc.m, last.tc.s), (10, 0, 0));
+    assert_eq!((last.tc.hours, last.tc.minutes, last.tc.seconds), (10, 0, 0));
 }

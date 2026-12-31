@@ -5,7 +5,7 @@
 //! Why a separate file: the host contract is one job, apart from the generators (lib.rs). lib.rs re-exports `plug`,
 //! and the Tap host calls it when it starts.
 
-use wbs_plugin::reply::loads_obj;
+use wbs_plugin::reply::loads_object;
 use wbs_plugin::{json_reply, Plugin, RouteResult};
 
 /// The LTC plugin. Why: the host calls the `Plugin` trait on one object for each plugin.
@@ -34,7 +34,7 @@ impl Plugin for LtcPlugin {
     /// Answers POST /api/ltc. Why: the face and the parameters send their changes.
     fn post(&self, path: &str, body: &str) -> Option<RouteResult> {
         match path {
-            "/api/ltc" => Some(loads_obj(body).and_then(|request| crate::post(&request)).map(|reply| json_reply(&reply))),
+            "/api/ltc" => Some(loads_object(body).and_then(|request| crate::post(&request)).map(|reply| json_reply(&reply))),
             _ => None,
         }
     }
@@ -99,8 +99,8 @@ fn hop(flow: &str) -> Option<wbs_plugin::path::Hop> {
 /// Why: the registry (`wbs_plugin::params`) gives the keys to IS-07, IS-12 (Networked Media Open Specifications event
 /// and control interfaces), the API (Application Programming Interface) card and LOGIC. The OFFSET takes
 /// whole seconds from a list, so it stays only on /api/ltc.
-pub fn parameters() -> Vec<wbs_plugin::params::Param> {
-    use wbs_plugin::params::Param;
+pub fn parameters() -> Vec<wbs_plugin::params::Parameter> {
+    use wbs_plugin::params::Parameter;
     const MODULE: &str = "ltc";
     const ENDPOINT: &str = "/api/ltc";
     let mut parameter_list = Vec::new();
@@ -108,14 +108,14 @@ pub fn parameters() -> Vec<wbs_plugin::params::Param> {
         let references: Vec<&str> = crate::REFERENCES.iter().copied().chain((rate_index == crate::TAI_RATE).then_some("tai")).collect();
         for (reference_index, reference) in references.into_iter().enumerate() {
             let key = rate.key;
-            parameter_list.push(Param::boolean(MODULE, format!("ltc/{}/{reference}/active", key.to_lowercase()), format!("{} · START", crate::label(rate, reference)))
+            parameter_list.push(Parameter::boolean(MODULE, format!("ltc/{}/{reference}/active", key.to_lowercase()), format!("{} · START", crate::label(rate, reference)))
                 .read(ENDPOINT, format!("/rates/{rate_index}/gens/{reference_index}/active")).write(ENDPOINT, format!(r#"{{"key": "{key}", "ref": "{reference}", "active": $v}}"#)));
         }
     }
     // SC ÷1000 (subcarrier.rs): ON and its LEVEL, as the other outputs are reached (IS-07, IS-12, the API card, LOGIC).
     let (lowest, highest) = crate::subcarrier::LEVEL_RANGE_DBFS;
-    parameter_list.push(Param::boolean(MODULE, "ltc/subcarrier/on", "LTC SC ÷1000 · ON").read(ENDPOINT, "/subcarrier/on").write(ENDPOINT, r#"{"subcarrier": {"on": $v}}"#));
-    parameter_list.push(Param::number(MODULE, "ltc/subcarrier/level", "LTC SC ÷1000 · LEVEL", lowest, highest, "dB", 0.5).read(ENDPOINT, "/subcarrier/level_dbfs").write(ENDPOINT, r#"{"subcarrier": {"level_dbfs": $v}}"#));
+    parameter_list.push(Parameter::boolean(MODULE, "ltc/subcarrier/on", "LTC SC ÷1000 · ON").read(ENDPOINT, "/subcarrier/on").write(ENDPOINT, r#"{"subcarrier": {"on": $v}}"#));
+    parameter_list.push(Parameter::number(MODULE, "ltc/subcarrier/level", "LTC SC ÷1000 · LEVEL", lowest, highest, "dB", 0.5).read(ENDPOINT, "/subcarrier/level_dbfs").write(ENDPOINT, r#"{"subcarrier": {"level_dbfs": $v}}"#));
     parameter_list
 }
 

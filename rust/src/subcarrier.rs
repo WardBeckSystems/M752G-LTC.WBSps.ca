@@ -128,17 +128,17 @@ fn run() {
             };
             if current.on {
                 let media_engine = engine();
-                let made = Arc::new(MxlFlow::new(&media_engine.shm_base_dir(), &media_engine.domain_id(), FLOW, LABEL, SAMPLE_RATE, 1, SAMPLES_PER_SECOND as usize * 2, 256, "generator"));
+                let made = Arc::new(MxlFlow::new(&media_engine.shared_memory_base_folder(), &media_engine.domain_id(), FLOW, LABEL, SAMPLE_RATE, 1, SAMPLES_PER_SECOND as usize * 2, 256, "generator"));
                 made.ensure_open();
                 wbs_mxl::register_flow(made.clone());
                 flow = Some(made);
                 transmitter(true);
-                wbs_log::info("ltc", &format!("{LABEL} on ({FLOW}, {FREQUENCY_HERTZ:.6} Hz)"));
+                wbs_log::information("ltc", &format!("{LABEL} on ({FLOW}, {FREQUENCY_HERTZ:.6} Hz)"));
             } else if let Some(made) = flow.take() {
                 transmitter(false);
                 wbs_mxl::unregister_flow(FLOW);
                 made.close();
-                wbs_log::info("ltc", &format!("{LABEL} off"));
+                wbs_log::information("ltc", &format!("{LABEL} off"));
             }
             cursor = now_sample();
         }

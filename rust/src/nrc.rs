@@ -24,7 +24,7 @@ use wbs_mxl::{engine, MxlFlow};
 use wbs_rackio::lock;
 
 use crate::{clocks, now_sample, SAMPLE_RATE, SAMPLES_PER_SECOND};
-use wbs_mxl::TAI_OFFSET_SEC;
+use wbs_mxl::TAI_OFFSET_SECONDS;
 
 /// The flow id and its label. Why: the router, the pickers and the transmitter find it by them.
 pub const FLOW: &str = "wbs-ltc-nrc";
@@ -50,7 +50,7 @@ fn path() -> std::path::PathBuf {
 
 /// Gives TAI sample `k` as seconds of the local day of this computer. Why: the mark is the local top of the hour.
 pub(crate) fn local_seconds(tai_sample: u64) -> f64 {
-    let utc = tai_sample as f64 / SAMPLES_PER_SECOND as f64 - TAI_OFFSET_SEC;
+    let utc = tai_sample as f64 / SAMPLES_PER_SECOND as f64 - TAI_OFFSET_SECONDS;
     (utc + clocks().local.load(Ordering::Relaxed) as f64).rem_euclid(86_400.0)
 }
 
@@ -87,17 +87,17 @@ fn run() {
         if settings_now.on != flow.is_some() {
             if settings_now.on {
                 let media_engine = engine();
-                let made = Arc::new(MxlFlow::new(&media_engine.shm_base_dir(), &media_engine.domain_id(), FLOW, LABEL, SAMPLE_RATE, 1, SAMPLES_PER_SECOND as usize * 2, 256, "generator"));
+                let made = Arc::new(MxlFlow::new(&media_engine.shared_memory_base_folder(), &media_engine.domain_id(), FLOW, LABEL, SAMPLE_RATE, 1, SAMPLES_PER_SECOND as usize * 2, 256, "generator"));
                 made.ensure_open();
                 wbs_mxl::register_flow(made.clone());
                 flow = Some(made);
                 transmitter(FLOW, true);
-                wbs_log::info("ltc", &format!("{LABEL} on ({FLOW})"));
+                wbs_log::information("ltc", &format!("{LABEL} on ({FLOW})"));
             } else if let Some(closing) = flow.take() {
                 transmitter(FLOW, false);
                 wbs_mxl::unregister_flow(FLOW);
                 closing.close();
-                wbs_log::info("ltc", &format!("{LABEL} off"));
+                wbs_log::information("ltc", &format!("{LABEL} off"));
             }
             cursor = now_sample();
         }

@@ -26,7 +26,7 @@
 use serde_json::{json, Map, Value};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
-use wbs_generators::ltc::{Ltc, Rate, UserBits, DAY_S, RATES};
+use wbs_generators::ltc::{Ltc, Rate, UserBits, DAY_SECONDS, RATES};
 use wbs_mxl::{engine, MxlFlow};
 
 use crate::{SAMPLE_RATE, SAMPLES_PER_SECOND};
@@ -82,27 +82,27 @@ fn civil(days: i64) -> (u32, u32, u32) {
 /// Gives the sample of the day of the counter at TAI sample `tai_sample`. When it runs: from + (`tai_sample` − at). When held: the held
 /// frame again and again. Why: the writer and the status both need it.
 fn day_at(state: &UnitState, tai_sample: u64, rate: Rate) -> u64 {
-    let day = DAY_S * SAMPLES_PER_SECOND;
+    let day = DAY_SECONDS * SAMPLES_PER_SECOND;
     let elapsed = tai_sample.saturating_sub(state.at);
     if state.run {
         return (state.from + elapsed) % day;
     }
     // The held frame starts at its first whole sample: at 29.97 a frame is 1601.6 samples, so frames do not start at
     // multiples of a whole number of samples.
-    let samples_of_frames = SAMPLES_PER_SECOND * rate.den;
-    let frame = state.from * rate.num / samples_of_frames;
-    (frame * samples_of_frames).div_ceil(rate.num) + elapsed % frame_length_of(rate)
+    let samples_of_frames = SAMPLES_PER_SECOND * rate.denominator;
+    let frame = state.from * rate.numerator / samples_of_frames;
+    (frame * samples_of_frames).div_ceil(rate.numerator) + elapsed % frame_length_of(rate)
 }
 
 /// Gives the whole samples of one frame at `rate`. Why: the held frame and the chunks of the writer repeat on it.
 fn frame_length_of(rate: Rate) -> u64 {
-    (SAMPLES_PER_SECOND * rate.den / rate.num).max(1)
+    (SAMPLES_PER_SECOND * rate.denominator / rate.numerator).max(1)
 }
 
 /// Gives the sample of the day of `seconds` after midnight: the first whole sample at or after it (less a small part for
 /// floating point). Why: the face sends the start of a frame; the sample before it is in the frame before.
 fn sample_of(seconds: f64) -> u64 {
-    (seconds.rem_euclid(DAY_S as f64) * SAMPLES_PER_SECOND as f64 - 1e-3).ceil().max(0.0) as u64 % (DAY_S * SAMPLES_PER_SECOND)
+    (seconds.rem_euclid(DAY_SECONDS as f64) * SAMPLES_PER_SECOND as f64 - 1e-3).ceil().max(0.0) as u64 % (DAY_SECONDS * SAMPLES_PER_SECOND)
 }
 
 /// Changes POWER, RUN, the mode, the switch, the zone or the start time of the TCG-80.
@@ -140,7 +140,7 @@ pub fn status(unit: usize) -> Value {
     let state = unit_state(unit).lock().unwrap_or_else(|poisoned| poisoned.into_inner()).clone();
     let rate = RATES[rate_index_of(&state.mode)];
     let tc = Ltc::new(rate, SAMPLE_RATE).label_at(day_at(&state, crate::now_sample(), rate)).to_string();
-    json!({"flow_id": FLOWS[unit], "label": LABELS[unit], "active": state.power, "run": state.run, "mode": state.mode, "show": state.show, "user": user_bits(&state).hex(), "tc": tc})
+    json!({"flow_id": FLOWS[unit], "label": LABELS[unit], "active": state.power, "run": state.run, "mode": state.mode, "show": state.show, "user": user_bits(&state).hexadecimal(), "tc": tc})
 }
 
 /// Gives the TCG-80 as a device (GET /api/plugins). Why: the devices list shows it.
@@ -178,15 +178,15 @@ fn run(unit: usize) {
         if state.power != flow.is_some() {
             if state.power {
                 let media_engine = engine();
-                let made = Arc::new(MxlFlow::new(&media_engine.shm_base_dir(), &media_engine.domain_id(), flow_id, label, SAMPLE_RATE, 1, SAMPLES_PER_SECOND as usize * 2, 256, "generator"));
+                let made = Arc::new(MxlFlow::new(&media_engine.shared_memory_base_folder(), &media_engine.domain_id(), flow_id, label, SAMPLE_RATE, 1, SAMPLES_PER_SECOND as usize * 2, 256, "generator"));
                 made.ensure_open();
                 wbs_mxl::register_flow(made.clone());
                 flow = Some(made);
-                wbs_log::info("ltc", &format!("{label} on ({flow_id})"));
+                wbs_log::information("ltc", &format!("{label} on ({flow_id})"));
             } else if let Some(closing) = flow.take() {
                 wbs_mxl::unregister_flow(flow_id);
                 closing.close();
-                wbs_log::info("ltc", &format!("{label} off"));
+                wbs_log::information("ltc", &format!("{label} off"));
             }
             cursor = crate::now_sample();
         }

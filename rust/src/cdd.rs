@@ -66,7 +66,7 @@ pub fn drive_flow(drive: usize) -> String {
 
 /// Gives the user bits of `drive`: C D D 5 4 0 0 n (group 1 first). Why: a return tells its drive by them.
 fn signature(drive: usize) -> UserBits {
-    UserBits { groups: [0xC, 0xD, 0xD, 5, 4, 0, 0, (drive + 1) as u8], bgf: [false; 3] }
+    UserBits { groups: [0xC, 0xD, 0xD, 5, 4, 0, 0, (drive + 1) as u8], binary_group_flags: [false; 3] }
 }
 
 /// The verdict of one return line. Why: the face lights a lamp by it.
@@ -106,10 +106,10 @@ impl Verdict {
 ///
 /// Why: the judge of a line, apart from the threads, so that the tests can try every case.
 pub fn judge_word(drive: usize, user: &str, delay_seconds: f64, frozen: bool) -> Verdict {
-    let own = signature(drive).hex();
+    let own = signature(drive).hexadecimal();
     if user == own {
         if frozen { Verdict::Frozen } else if !(-LATE_SECONDS..=LATE_SECONDS).contains(&delay_seconds) { Verdict::Late } else { Verdict::Ok }
-    } else if (0..DRIVES).any(|other| other != drive && user == signature(other).hex()) {
+    } else if (0..DRIVES).any(|other| other != drive && user == signature(other).hexadecimal()) {
         Verdict::Cross
     } else {
         Verdict::Foreign
@@ -215,17 +215,17 @@ fn write_loop() {
             };
             if on {
                 let media_engine = engine();
-                let flow = Arc::new(MxlFlow::new(&media_engine.shm_base_dir(), &media_engine.domain_id(), &id, &format!("LTC DRIVE {}", drive_index + 1), SAMPLE_RATE, 1, SAMPLES_PER_SECOND as usize * 2, 256, "generator"));
+                let flow = Arc::new(MxlFlow::new(&media_engine.shared_memory_base_folder(), &media_engine.domain_id(), &id, &format!("LTC DRIVE {}", drive_index + 1), SAMPLE_RATE, 1, SAMPLES_PER_SECOND as usize * 2, 256, "generator"));
                 flow.ensure_open();
                 wbs_mxl::register_flow(flow.clone());
                 flows[drive_index] = Some(flow);
                 transmitter(true);
-                wbs_log::info("ltc", &format!("M752D DRIVE {} on ({id})", drive_index + 1));
+                wbs_log::information("ltc", &format!("M752D DRIVE {} on ({id})", drive_index + 1));
             } else if let Some(flow) = flows[drive_index].take() {
                 transmitter(false);
                 wbs_mxl::unregister_flow(&id);
                 flow.close();
-                wbs_log::info("ltc", &format!("M752D DRIVE {} off", drive_index + 1));
+                wbs_log::information("ltc", &format!("M752D DRIVE {} off", drive_index + 1));
             }
         }
         let now = now_sample();
@@ -306,7 +306,7 @@ fn read_loop() {
                         None => verdict = Some(Verdict::NoSignal),
                         Some(reader) => {
                             if let Some(head) = reader.head() {
-                                let ring_length = reader.len();
+                                let ring_length = reader.ring_length();
                                 let sample_count = ((head + ring_length - open_return.cursor) % ring_length).min(ring_length / 2);
                                 if sample_count > 0 {
                                     let block = reader.read(open_return.cursor, sample_count);
@@ -321,7 +321,7 @@ fn read_loop() {
                                             let ago = open_return.fed.saturating_sub(decoded.at) as f64 / open_return.sample_rate;
                                             let tai_sample = now_sample().saturating_sub((ago * SAMPLES_PER_SECOND as f64) as u64);
                                             let drive_seconds = day_sample(tai_sample, 0) as f64 / SAMPLES_PER_SECOND as f64 - 1.0 / nominal_rate;
-                                            let got = seconds_of(decoded.tc.h, decoded.tc.m, decoded.tc.s, decoded.tc.f, nominal_rate);
+                                            let got = seconds_of(decoded.tc.hours, decoded.tc.minutes, decoded.tc.seconds, decoded.tc.frames, nominal_rate);
                                             word = Some((decoded.user.clone(), fold(drive_seconds - got), decoded.tc.to_string(), got));
                                         }
                                     }
@@ -355,7 +355,7 @@ fn read_loop() {
                 let hold = match current { Verdict::Off | Verdict::Feedback | Verdict::Double => Duration::ZERO, Verdict::Ok => HOLD_OK, _ => HOLD_FAULT };
                 if held >= hold && line.shown != Some(current) {
                     if line.shown.is_some() && current != Verdict::Off {
-                        wbs_log::info("ltc", &format!("M752D DRIVE {} LINE {}: {} ({})", drive_index + 1, line_index + 1, current.word(), line.source));
+                        wbs_log::information("ltc", &format!("M752D DRIVE {} LINE {}: {} ({})", drive_index + 1, line_index + 1, current.word(), line.source));
                     }
                     line.shown = Some(current);
                 }
@@ -384,7 +384,7 @@ pub fn status() -> Value {
             let fault_count = faults(&drive);
             json!({
                 "n": drive_index + 1, "flow_id": drive_flow(drive_index), "label": format!("LTC DRIVE {}", drive_index + 1), "on": drive.on,
-                "tc": drive.on.then(|| tc.clone()), "user": signature(drive_index).hex(),
+                "tc": drive.on.then(|| tc.clone()), "user": signature(drive_index).hexadecimal(),
                 "faults": fault_count, "alarm": fault_count > 0 && !drive.alarm_off, "alarm_off": drive.alarm_off,
                 "lines": drive.lines.iter().enumerate().map(|(line_index, line)| json!({
                     "n": line_index + 1, "source": line.source, "channel": line.channel, "label": line.label,
@@ -444,7 +444,7 @@ mod tests {
 
     #[test]
     fn the_return_tells_its_drive_and_its_delay() {
-        let (one, two) = (signature(0).hex(), signature(1).hex());
+        let (one, two) = (signature(0).hexadecimal(), signature(1).hexadecimal());
         assert_eq!((one.as_str(), two.as_str()), ("CDD54001", "CDD54002"));
         assert_eq!(judge_word(0, &one, 0.08, false), Verdict::Ok);
         assert_eq!(judge_word(0, &one, 0.9, false), Verdict::Late);
@@ -468,6 +468,6 @@ mod tests {
         let words = decoder.push(&out.iter().map(|sample| *sample as f32).collect::<Vec<_>>());
         assert!(words.len() > 20, "{} words", words.len());
         assert!(words.iter().all(|word| word.user == "CDD54002"));
-        assert_eq!(words[5].tc.h, 1);
+        assert_eq!(words[5].tc.hours, 1);
     }
 }

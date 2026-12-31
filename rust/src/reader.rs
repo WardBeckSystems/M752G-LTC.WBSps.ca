@@ -146,7 +146,7 @@ fn run(reader_index: usize) {
         }
         let Some(open_reader) = reader.as_ref() else { continue };
         let Some(head) = open_reader.head() else { continue };
-        let ring_length = open_reader.len();
+        let ring_length = open_reader.ring_length();
         let sample_count = (head + ring_length - cursor) % ring_length;
         if sample_count == 0 {
             continue;
@@ -169,7 +169,7 @@ fn run(reader_index: usize) {
         state.fps_heard = decoder.fps();
         state.words += words.len() as u64;
         for word in &words {
-            state.recent.push((now, word.tc.f));
+            state.recent.push((now, word.tc.frames));
         }
         state.recent.retain(|(heard_at, _)| now.duration_since(*heard_at) < Duration::from_millis(1500));
         if let Some(newest) = words.into_iter().last() {
@@ -192,16 +192,16 @@ fn run(reader_index: usize) {
 ///
 /// Why: the compare subtracts two labels. Drop-frame labels jump at most minutes, so their digits are not a time.
 fn label_time(timecode: Tc, highest_frame: u32, drop: bool) -> (f64, f64) {
-    let whole_seconds = u64::from(timecode.h * 3600 + timecode.m * 60 + timecode.s);
+    let whole_seconds = u64::from(timecode.hours * 3600 + timecode.minutes * 60 + timecode.seconds);
     if !drop {
         let nominal_rate = f64::from(highest_frame + 1).max(24.0);
-        return (whole_seconds as f64 + f64::from(timecode.f) / nominal_rate, nominal_rate);
+        return (whole_seconds as f64 + f64::from(timecode.frames) / nominal_rate, nominal_rate);
     }
     let nominal_rate: u64 = if highest_frame >= 30 { 60 } else { 30 };
-    let total_minutes = u64::from(timecode.h * 60 + timecode.m);
+    let total_minutes = u64::from(timecode.hours * 60 + timecode.minutes);
     let dropped = nominal_rate / 15 * (total_minutes - total_minutes / 10);
     let frames_per_second = nominal_rate as f64 * 1000.0 / 1001.0;
-    ((whole_seconds * nominal_rate + u64::from(timecode.f)).saturating_sub(dropped) as f64 / frames_per_second, frames_per_second)
+    ((whole_seconds * nominal_rate + u64::from(timecode.frames)).saturating_sub(dropped) as f64 / frames_per_second, frames_per_second)
 }
 
 /// Gives the state of `reader_index` for GET /api/ltc ("reader", "reader2"). Why: the M752R face shows it.
@@ -317,10 +317,10 @@ mod tests {
     #[test]
     fn drop_frame_labels_compare_as_frames() {
         for (earlier, later) in [((0, 0, 59, 29), (0, 1, 0, 2)), ((0, 9, 59, 29), (0, 10, 0, 0)), ((1, 0, 0, 0), (1, 0, 0, 1))] {
-            let time = |(hours, minutes, seconds, frames): (u32, u32, u32, u32)| label_time(Tc { h: hours, m: minutes, s: seconds, f: frames }, 29, true);
+            let time = |(hours, minutes, seconds, frames): (u32, u32, u32, u32)| label_time(Tc { hours, minutes, seconds, frames }, 29, true);
             let (difference, frames_per_second) = (time(later).0 - time(earlier).0, time(later).1);
             assert!((difference * frames_per_second - 1.0).abs() < 1e-6, "{earlier:?} {later:?}: {} frames", difference * frames_per_second);
         }
-        assert_eq!(label_time(Tc { h: 0, m: 0, s: 1, f: 5 }, 24, false), (1.2, 25.0));
+        assert_eq!(label_time(Tc { hours: 0, minutes: 0, seconds: 1, frames: 5 }, 24, false), (1.2, 25.0));
     }
 }
