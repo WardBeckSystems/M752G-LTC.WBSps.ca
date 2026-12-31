@@ -4,7 +4,7 @@ Written from `blocks.json` by `tools/block_diagrams.py`; do not edit by hand. So
 
 ## M752G Timecode Generators (TAI, 24 to 100 fps)
 
-Read from: [rust/src/lib.rs](rust/src/lib.rs), [rust/src/writer.rs](rust/src/writer.rs), [rust/src/clock.rs](rust/src/clock.rs), [rust/src/plugin.rs](rust/src/plugin.rs), [module.json](module.json), [M452S-Generators rust/src/ltc.rs (git dependency)](M452S-Generators rust/src/ltc.rs (git dependency))
+Read from: [rust/src/lib.rs](rust/src/lib.rs), [rust/src/writer.rs](rust/src/writer.rs), [rust/src/clock.rs](rust/src/clock.rs), [rust/src/plugin.rs](rust/src/plugin.rs), [module.json](module.json), [M452S-Generators rust/src/ltc.rs (git dependency)](https://github.com/WardBeckSystems/M452S-Generators.WBSps.ca/blob/main/rust/src/ltc.rs)
 
 ```mermaid
 flowchart LR
@@ -32,7 +32,7 @@ flowchart LR
 
 ## M752G SKOTEL Timecode Generator, SKOTEL
 
-Read from: [rust/src/skotel.rs](rust/src/skotel.rs), [M452S-Generators rust/src/ltc.rs (git dependency)](M452S-Generators rust/src/ltc.rs (git dependency))
+Read from: [rust/src/skotel.rs](rust/src/skotel.rs), [M452S-Generators rust/src/ltc.rs (git dependency)](https://github.com/WardBeckSystems/M452S-Generators.WBSps.ca/blob/main/rust/src/ltc.rs)
 
 ```mermaid
 flowchart LR
@@ -58,7 +58,7 @@ flowchart LR
 
 ## M752R Timecode Reader
 
-Read from: [rust/src/reader.rs](rust/src/reader.rs), [M452S-Generators rust/src/ltc.rs (git dependency)](M452S-Generators rust/src/ltc.rs (git dependency))
+Read from: [rust/src/reader.rs](rust/src/reader.rs), [M452S-Generators rust/src/ltc.rs (git dependency)](https://github.com/WardBeckSystems/M452S-Generators.WBSps.ca/blob/main/rust/src/ltc.rs)
 
 ```mermaid
 flowchart LR
@@ -88,7 +88,7 @@ flowchart LR
 
 ## M752D Clock Distribution Driver
 
-Read from: [rust/src/cdd.rs](rust/src/cdd.rs), [M452S-Generators rust/src/ltc.rs (git dependency)](M452S-Generators rust/src/ltc.rs (git dependency))
+Read from: [rust/src/cdd.rs](rust/src/cdd.rs), [M452S-Generators rust/src/ltc.rs (git dependency)](https://github.com/WardBeckSystems/M452S-Generators.WBSps.ca/blob/main/rust/src/ltc.rs)
 
 ```mermaid
 flowchart LR
@@ -122,7 +122,7 @@ flowchart LR
 
 ## M752S NRC Time Signal
 
-Read from: [rust/src/nrc.rs](rust/src/nrc.rs), [M452S-Generators rust/src/nrc.rs (git dependency)](M452S-Generators rust/src/nrc.rs (git dependency))
+Read from: [rust/src/nrc.rs](rust/src/nrc.rs), [M452S-Generators rust/src/nrc.rs (git dependency)](https://github.com/WardBeckSystems/M452S-Generators.WBSps.ca/blob/main/rust/src/nrc.rs)
 
 ```mermaid
 flowchart LR
