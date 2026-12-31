@@ -1,0 +1,1208 @@
+{
+  "modules": [
+    {
+      "model": "M752G",
+      "name": "Timecode Generator, TAI",
+      "purpose": "This M752G sends TAI (International Atomic Time) as timecode. It also makes the SC ÷1000 tone, a sine that is made from the NTSC colour subcarrier. Use it as the reference that has no leap seconds.",
+      "works": "The Audio Tap makes LTC (Linear Timecode) from TAI at 100 frames per second. TAI is ahead of UTC (Coordinated Universal Time) by the leap seconds that the LEAP screen shows. This generator always runs. The SC ÷1000 tone is separate from the timecode: it is a sine of 3579.545 Hz, a thousandth of the colour subcarrier, in its own mono flow. The list beside its key sets its level.",
+      "controls": [
+        {
+          "name": "TAI screen",
+          "does": "Shows the hours, minutes, seconds and frames of TAI.",
+          "match": [
+            "[data-mxl=\"tai\"]",
+            ".ltc-split-hms"
+          ]
+        },
+        {
+          "name": "RUN",
+          "does": "Is always on. The TAI timecode cannot be stopped here.",
+          "match": [
+            "[data-ltc-start]"
+          ]
+        },
+        {
+          "name": "LEAP",
+          "does": "Shows how many seconds TAI is ahead of UTC.",
+          "match": [
+            "[data-mxl=\"leap\"]"
+          ]
+        },
+        {
+          "name": "SC ÷1000 level list",
+          "does": "Sets the level of the tone from −40 to 0 dBFS. It starts at −18 dBFS.",
+          "match": [
+            "SC ÷1000 LEVEL"
+          ]
+        },
+        {
+          "name": "SC ÷1000",
+          "does": "Switches the tone on and off. It is on at the start.",
+          "match": [
+            "[data-ltc-subcarrier]"
+          ]
+        }
+      ],
+      "tasks": [
+        {
+          "title": "send the SC ÷1000 tone to another device",
+          "steps": [
+            "Look that the lamp of SC ÷1000 is lit.",
+            "Pick the level in the SC ÷1000 list.",
+            "Go to the module or device that must take the tone.",
+            "Pick the flow wbs-ltc-subcarrier."
+          ],
+          "result": "The other device gets a sine of 3579.545 Hz at your level."
+        },
+        {
+          "title": "compare TAI with UTC",
+          "steps": [
+            "Read the TAI screen.",
+            "Take away the seconds of the LEAP screen.",
+            "Compare the result with a UTC clock."
+          ],
+          "result": "The two times are the same."
+        }
+      ],
+      "faults": [
+        {
+          "sign": "The TAI screen does not agree with the clock on the wall.",
+          "cause": "TAI has no time zone and no leap seconds.",
+          "remedy": "Use a UTC or COMPUTER TIME generator for the time of day."
+        },
+        {
+          "sign": "RUN does nothing.",
+          "cause": "The TAI generator is always on.",
+          "remedy": "Leave it on."
+        },
+        {
+          "sign": "The keys are dim and the screens say NO TAP.",
+          "cause": "The Audio Tap does not run on this computer.",
+          "remedy": "Start the Ward-Beck Audio Tap."
+        }
+      ],
+      "notes": []
+    },
+    {
+      "model": "M752G",
+      "name": "Timecode Generator, 24 fps",
+      "purpose": "This M752G makes timecode at 24 frames per second, the rate of film. Use it for a camera, a recorder or an editor that works at 24.",
+      "works": "The Audio Tap makes LTC (Linear Timecode) from the time of day, with frames 00 to 23 in each second. There is one generator for each reference. UTC is Coordinated Universal Time, COMPUTER TIME is the local time of this computer, and OFFSET is UTC plus the zone in the list. RUN writes the code to a mono flow at 48 kHz and to an AES67 network transmitter. LISTEN makes the code in this page, so it needs no Audio Tap.",
+      "controls": [
+        {
+          "name": "Frame screen",
+          "does": "Shows the frame number of the first generator that runs, in the order UTC, COMPUTER TIME, OFFSET. The colour tells which: green, blue or yellow.",
+          "match": [
+            ".ltc-big"
+          ]
+        },
+        {
+          "name": "NTP lamp",
+          "does": "Is lit while this computer follows a time server over NTP (Network Time Protocol).",
+          "match": [
+            "[data-ltc-lock]"
+          ]
+        },
+        {
+          "name": "LISTEN",
+          "does": "Each of the three rows has one. The first push warns you, and a second push within 6 s plays the code at −20 dBFS on this computer. Push again to stop.",
+          "match": [
+            "[data-ltc-listen]"
+          ]
+        },
+        {
+          "name": "RUN",
+          "does": "Starts and stops the timecode of that row as a flow. Its lamp is lit while the generator runs.",
+          "match": [
+            "[data-ltc-start]"
+          ]
+        },
+        {
+          "name": "OFFSET list",
+          "does": "Selects the zone offset from UTC for the OFFSET row.",
+          "match": [
+            "M752G 24 OFFSET: UTC plus"
+          ]
+        }
+      ],
+      "tasks": [
+        {
+          "title": "send 24-frame timecode to a recorder",
+          "steps": [
+            "Look that the NTP lamp is lit.",
+            "Push RUN in the UTC row.",
+            "Go to the module or device that feeds the recorder.",
+            "Pick the flow wbs-ltc-24-utc.",
+            "Read the timecode on the recorder."
+          ],
+          "result": "The recorder shows UTC with frames 00 to 23."
+        },
+        {
+          "title": "hear the code on the speaker",
+          "steps": [
+            "Turn the speaker down.",
+            "Push LISTEN in a row and read the warning.",
+            "Push LISTEN again within 6 s.",
+            "Push LISTEN one more time to stop."
+          ],
+          "result": "You hear the timecode, a harsh buzz, at −20 dBFS."
+        }
+      ],
+      "faults": [
+        {
+          "sign": "The RUN keys are dim.",
+          "cause": "The Audio Tap does not run on this computer.",
+          "remedy": "Start the Ward-Beck Audio Tap."
+        },
+        {
+          "sign": "LISTEN shows a warning and no sound comes.",
+          "cause": "The first push only warns you.",
+          "remedy": "Turn the speaker down, then push LISTEN again within 6 s."
+        },
+        {
+          "sign": "The recorder shows frames above 23.",
+          "cause": "It is patched to another rate.",
+          "remedy": "Pick a flow with 24 in its name."
+        }
+      ],
+      "notes": []
+    },
+    {
+      "model": "M752G",
+      "name": "Timecode Generator, 25 fps",
+      "purpose": "This M752G makes timecode at 25 frames per second, the rate of video in countries with 50 Hz power. Use it for European television and for radio systems that expect EBU timecode.",
+      "works": "The Audio Tap makes LTC (Linear Timecode) from the time of day. Each frame lasts 40 ms, and the frames count from 00 to 24. No frame is dropped, so the code always agrees with the clock. UTC is Coordinated Universal Time, COMPUTER TIME is the local time of this computer, and OFFSET is UTC plus the zone in the list. Each row that runs has its own mono flow at 48 kHz and its own AES67 transmitter.",
+      "controls": [
+        {
+          "name": "Frame screen",
+          "does": "Shows the frame number of the first generator that runs, in the order UTC, COMPUTER TIME, OFFSET. The colour tells which: green, blue or yellow.",
+          "match": [
+            ".ltc-big"
+          ]
+        },
+        {
+          "name": "NTP lamp",
+          "does": "Is lit while this computer follows a time server over NTP (Network Time Protocol).",
+          "match": [
+            "[data-ltc-lock]"
+          ]
+        },
+        {
+          "name": "LISTEN",
+          "does": "Each of the three rows has one. The first push warns you, and a second push within 6 s plays the code at −20 dBFS on this computer. Push again to stop.",
+          "match": [
+            "[data-ltc-listen]"
+          ]
+        },
+        {
+          "name": "RUN",
+          "does": "Starts and stops the timecode of that row as a flow. Its lamp is lit while the generator runs.",
+          "match": [
+            "[data-ltc-start]"
+          ]
+        },
+        {
+          "name": "OFFSET list",
+          "does": "Selects the zone offset from UTC for the OFFSET row.",
+          "match": [
+            "M752G 25 OFFSET: UTC plus"
+          ]
+        }
+      ],
+      "tasks": [
+        {
+          "title": "give a studio its local time as timecode",
+          "steps": [
+            "Push RUN in the COMPUTER TIME row.",
+            "Go to the device that needs the code.",
+            "Pick the flow wbs-ltc-25-computer.",
+            "Compare its display with the clock of this computer."
+          ],
+          "result": "The device shows local time at 25 frames per second."
+        },
+        {
+          "title": "send the time of a station in another zone",
+          "steps": [
+            "Open the OFFSET list and pick the offset of the station.",
+            "Push RUN in the OFFSET row.",
+            "Pick the flow wbs-ltc-25-offset at the receiver."
+          ],
+          "result": "The receiver shows the time of day of the other station."
+        }
+      ],
+      "faults": [
+        {
+          "sign": "The RUN keys are dim.",
+          "cause": "The Audio Tap does not run on this computer.",
+          "remedy": "Start the Ward-Beck Audio Tap."
+        },
+        {
+          "sign": "LISTEN shows a warning and no sound comes.",
+          "cause": "The first push only warns you.",
+          "remedy": "Turn the speaker down, then push LISTEN again within 6 s."
+        },
+        {
+          "sign": "OFFSET shows the same time as UTC.",
+          "cause": "The list is at UTC±00:00.",
+          "remedy": "Pick another offset in the list."
+        }
+      ],
+      "notes": []
+    },
+    {
+      "model": "M752G",
+      "name": "Timecode Generator, 29.97 DF fps",
+      "purpose": "This M752G makes drop-frame timecode at 29.97 frames per second. Use it for NTSC video, when the timecode must stay with the time of day.",
+      "works": "A second of NTSC video has a little less than 30 frames, so a plain count of 30 falls behind the clock. DF (drop frame) corrects this. The count leaves out frame numbers 00 and 01 at the start of each minute, but not in each tenth minute. Only numbers are left out, not pictures. The Audio Tap makes this LTC (Linear Timecode) for each reference. UTC is Coordinated Universal Time, COMPUTER TIME is the local time of this computer, and OFFSET is UTC plus the zone in the list.",
+      "controls": [
+        {
+          "name": "Frame screen",
+          "does": "Shows the frame number of the first generator that runs, in the order UTC, COMPUTER TIME, OFFSET. The colour tells which: green, blue or yellow.",
+          "match": [
+            ".ltc-big"
+          ]
+        },
+        {
+          "name": "NTP lamp",
+          "does": "Is lit while this computer follows a time server over NTP (Network Time Protocol).",
+          "match": [
+            "[data-ltc-lock]"
+          ]
+        },
+        {
+          "name": "LISTEN",
+          "does": "Each of the three rows has one. The first push warns you, and a second push within 6 s plays the code at −20 dBFS on this computer. Push again to stop.",
+          "match": [
+            "[data-ltc-listen]"
+          ]
+        },
+        {
+          "name": "RUN",
+          "does": "Starts and stops the timecode of that row as a flow. Its lamp is lit while the generator runs.",
+          "match": [
+            "[data-ltc-start]"
+          ]
+        },
+        {
+          "name": "OFFSET list",
+          "does": "Selects the zone offset from UTC for the OFFSET row.",
+          "match": [
+            "M752G 29.97 DF OFFSET: UTC plus"
+          ]
+        }
+      ],
+      "tasks": [
+        {
+          "title": "feed an NTSC recorder",
+          "steps": [
+            "Push RUN in the UTC row or in the COMPUTER TIME row.",
+            "Pick the flow of that row at the recorder, such as wbs-ltc-29df-utc.",
+            "Look at the frames when a new minute starts."
+          ],
+          "result": "The count goes from frame 29 to frame 02 at most minutes, and the recorder keeps the time of day."
+        },
+        {
+          "title": "make sure that a reader sees drop frame",
+          "steps": [
+            "Push RUN in the UTC row.",
+            "Pick the same flow at RECEIVER of the M752R reader.",
+            "Look at the DF lamp of the reader."
+          ],
+          "result": "The DF lamp is lit."
+        }
+      ],
+      "faults": [
+        {
+          "sign": "The RUN keys are dim.",
+          "cause": "The Audio Tap does not run on this computer.",
+          "remedy": "Start the Ward-Beck Audio Tap."
+        },
+        {
+          "sign": "LISTEN shows a warning and no sound comes.",
+          "cause": "The first push only warns you.",
+          "remedy": "Turn the speaker down, then push LISTEN again within 6 s."
+        },
+        {
+          "sign": "Frame numbers 00 and 01 are missing at the start of a minute.",
+          "cause": "This is how drop frame works.",
+          "remedy": "Use the 30 fps generator if you need all the numbers."
+        }
+      ],
+      "notes": []
+    },
+    {
+      "model": "M752G",
+      "name": "Timecode Generator, 30 fps",
+      "purpose": "This M752G makes timecode at 30 frames per second with no dropped numbers. Use it for clocks, automation and audio machines that expect a full 30-frame count.",
+      "works": "The Audio Tap makes LTC (Linear Timecode) with 30 frames in each true second, numbered 00 to 29. The count has no gaps and always agrees with the clock. It is not the rate of NTSC video, which is 29.97. UTC is Coordinated Universal Time, COMPUTER TIME is the local time of this computer, and OFFSET is UTC plus the zone in the list. RUN sends the row as a mono flow at 48 kHz and on its AES67 transmitter.",
+      "controls": [
+        {
+          "name": "Frame screen",
+          "does": "Shows the frame number of the first generator that runs, in the order UTC, COMPUTER TIME, OFFSET. The colour tells which: green, blue or yellow.",
+          "match": [
+            ".ltc-big"
+          ]
+        },
+        {
+          "name": "NTP lamp",
+          "does": "Is lit while this computer follows a time server over NTP (Network Time Protocol).",
+          "match": [
+            "[data-ltc-lock]"
+          ]
+        },
+        {
+          "name": "LISTEN",
+          "does": "Each of the three rows has one. The first push warns you, and a second push within 6 s plays the code at −20 dBFS on this computer. Push again to stop.",
+          "match": [
+            "[data-ltc-listen]"
+          ]
+        },
+        {
+          "name": "RUN",
+          "does": "Starts and stops the timecode of that row as a flow. Its lamp is lit while the generator runs.",
+          "match": [
+            "[data-ltc-start]"
+          ]
+        },
+        {
+          "name": "OFFSET list",
+          "does": "Selects the zone offset from UTC for the OFFSET row.",
+          "match": [
+            "M752G 30 OFFSET: UTC plus"
+          ]
+        }
+      ],
+      "tasks": [
+        {
+          "title": "drive a studio clock from this generator",
+          "steps": [
+            "Push RUN in the UTC row.",
+            "Go to the CLOCKS view and push the bottom screw of a clock.",
+            "Pick the 30 fps UTC generator in the menu."
+          ],
+          "result": "The clock shows UTC from the timecode."
+        },
+        {
+          "title": "send local time to an automation system",
+          "steps": [
+            "Push RUN in the COMPUTER TIME row.",
+            "Pick the flow wbs-ltc-30-computer at the output that feeds the system.",
+            "Read the time on the system."
+          ],
+          "result": "The system runs on the local time of this computer."
+        }
+      ],
+      "faults": [
+        {
+          "sign": "The RUN keys are dim.",
+          "cause": "The Audio Tap does not run on this computer.",
+          "remedy": "Start the Ward-Beck Audio Tap."
+        },
+        {
+          "sign": "LISTEN shows a warning and no sound comes.",
+          "cause": "The first push only warns you.",
+          "remedy": "Turn the speaker down, then push LISTEN again within 6 s."
+        },
+        {
+          "sign": "A video machine drifts away from the code.",
+          "cause": "The machine runs at 29.97, and this code is at 30.",
+          "remedy": "Use the 29.97 DF generator."
+        }
+      ],
+      "notes": []
+    },
+    {
+      "model": "M752G",
+      "name": "Timecode Generator, 59.94 DF fps",
+      "purpose": "This M752G makes drop-frame timecode for video at 59.94 frames per second. Use it for 720p and 1080p pictures at that rate that must keep the time of day.",
+      "works": "The code drops frame numbers at the start of most minutes, so that it stays with the clock. LTC (Linear Timecode) has room for frame numbers below 40 only. Thus the code carries the number of a frame pair, and the frame screen shows the full count to 59. UTC is Coordinated Universal Time, COMPUTER TIME is the local time of this computer, and OFFSET is UTC plus the zone in the list. The Audio Tap sends each row that runs as a mono flow and on an AES67 transmitter.",
+      "controls": [
+        {
+          "name": "Frame screen",
+          "does": "Shows the frame number of the first generator that runs, in the order UTC, COMPUTER TIME, OFFSET. The colour tells which: green, blue or yellow.",
+          "match": [
+            ".ltc-big"
+          ]
+        },
+        {
+          "name": "NTP lamp",
+          "does": "Is lit while this computer follows a time server over NTP (Network Time Protocol).",
+          "match": [
+            "[data-ltc-lock]"
+          ]
+        },
+        {
+          "name": "LISTEN",
+          "does": "Each of the three rows has one. The first push warns you, and a second push within 6 s plays the code at −20 dBFS on this computer. Push again to stop.",
+          "match": [
+            "[data-ltc-listen]"
+          ]
+        },
+        {
+          "name": "RUN",
+          "does": "Starts and stops the timecode of that row as a flow. Its lamp is lit while the generator runs.",
+          "match": [
+            "[data-ltc-start]"
+          ]
+        },
+        {
+          "name": "OFFSET list",
+          "does": "Selects the zone offset from UTC for the OFFSET row.",
+          "match": [
+            "M752G 59.94 DF OFFSET: UTC plus"
+          ]
+        }
+      ],
+      "tasks": [
+        {
+          "title": "feed a 59.94 production",
+          "steps": [
+            "Look that the NTP lamp is lit.",
+            "Push RUN in the UTC row.",
+            "Pick the flow wbs-ltc-59df-utc at the machine.",
+            "Compare the seconds of the machine with a UTC clock."
+          ],
+          "result": "The machine shows UTC at 59.94 drop frame."
+        }
+      ],
+      "faults": [
+        {
+          "sign": "The RUN keys are dim.",
+          "cause": "The Audio Tap does not run on this computer.",
+          "remedy": "Start the Ward-Beck Audio Tap."
+        },
+        {
+          "sign": "LISTEN shows a warning and no sound comes.",
+          "cause": "The first push only warns you.",
+          "remedy": "Turn the speaker down, then push LISTEN again within 6 s."
+        },
+        {
+          "sign": "A reader counts only to frame 29.",
+          "cause": "The reader does not know frame pairs and shows the pair number.",
+          "remedy": "Set the reader to 59.94, or use the 29.97 DF generator."
+        }
+      ],
+      "notes": []
+    },
+    {
+      "model": "M752G",
+      "name": "Timecode Generator, 60 fps",
+      "purpose": "This M752G makes timecode at 60 frames per second without dropped numbers. Use it for screens, games and video systems that run at a true 60.",
+      "works": "Each second has 60 frames, from 00 to 59, and the count agrees with the clock. The LTC (Linear Timecode) word itself carries the number of the frame pair, because it has no room for 59. The Audio Tap makes the code for three references. UTC is Coordinated Universal Time, COMPUTER TIME is the local time of this computer, and OFFSET is UTC plus the zone in the list. At this rate the code sounds higher than at 30, because it has twice as many words in a second.",
+      "controls": [
+        {
+          "name": "Frame screen",
+          "does": "Shows the frame number of the first generator that runs, in the order UTC, COMPUTER TIME, OFFSET. The colour tells which: green, blue or yellow.",
+          "match": [
+            ".ltc-big"
+          ]
+        },
+        {
+          "name": "NTP lamp",
+          "does": "Is lit while this computer follows a time server over NTP (Network Time Protocol).",
+          "match": [
+            "[data-ltc-lock]"
+          ]
+        },
+        {
+          "name": "LISTEN",
+          "does": "Each of the three rows has one. The first push warns you, and a second push within 6 s plays the code at −20 dBFS on this computer. Push again to stop.",
+          "match": [
+            "[data-ltc-listen]"
+          ]
+        },
+        {
+          "name": "RUN",
+          "does": "Starts and stops the timecode of that row as a flow. Its lamp is lit while the generator runs.",
+          "match": [
+            "[data-ltc-start]"
+          ]
+        },
+        {
+          "name": "OFFSET list",
+          "does": "Selects the zone offset from UTC for the OFFSET row.",
+          "match": [
+            "M752G 60 OFFSET: UTC plus"
+          ]
+        }
+      ],
+      "tasks": [
+        {
+          "title": "give a 60-frame system the local time",
+          "steps": [
+            "Push RUN in the COMPUTER TIME row.",
+            "Pick the flow wbs-ltc-60-computer at the system.",
+            "Look at the frame screen while the seconds change."
+          ],
+          "result": "The system shows local time, and the frame screen counts from 00 to 59."
+        }
+      ],
+      "faults": [
+        {
+          "sign": "The RUN keys are dim.",
+          "cause": "The Audio Tap does not run on this computer.",
+          "remedy": "Start the Ward-Beck Audio Tap."
+        },
+        {
+          "sign": "LISTEN shows a warning and no sound comes.",
+          "cause": "The first push only warns you.",
+          "remedy": "Turn the speaker down, then push LISTEN again within 6 s."
+        },
+        {
+          "sign": "The code and an NTSC picture drift apart.",
+          "cause": "The picture runs at 59.94, not at 60.",
+          "remedy": "Use the 59.94 DF generator."
+        }
+      ],
+      "notes": []
+    },
+    {
+      "model": "M752G",
+      "name": "Timecode Generator, 100 fps",
+      "purpose": "This M752G makes timecode with 100 frames per second. Its UTC row is the house timecode of the Audio Tap. Use it when you want to read the time in hundredths of a second.",
+      "works": "One frame lasts 10 ms, so the frame number is the hundredth of the second. UTC (Coordinated Universal Time) always runs, because the timecode readers use it as their first source. COMPUTER TIME is the local time of this computer, and OFFSET is UTC plus the zone in the list. The LTC (Linear Timecode) word carries the frames in groups of four. Few devices outside this system read such a fast code.",
+      "controls": [
+        {
+          "name": "Frame screen",
+          "does": "Shows the frame number of the first generator that runs, in the order UTC, COMPUTER TIME, OFFSET. The colour tells which: green, blue or yellow.",
+          "match": [
+            ".ltc-big"
+          ]
+        },
+        {
+          "name": "NTP lamp",
+          "does": "Is lit while this computer follows a time server over NTP (Network Time Protocol).",
+          "match": [
+            "[data-ltc-lock]"
+          ]
+        },
+        {
+          "name": "LISTEN",
+          "does": "Each of the three rows has one. The first push warns you, and a second push within 6 s plays the code at −20 dBFS on this computer. Push again to stop.",
+          "match": [
+            "[data-ltc-listen]"
+          ]
+        },
+        {
+          "name": "RUN",
+          "does": "Starts and stops the timecode of that row as a flow. Its lamp is lit while the generator runs. RUN of UTC is always on here and cannot be pushed.",
+          "match": [
+            "[data-ltc-start]"
+          ]
+        },
+        {
+          "name": "OFFSET list",
+          "does": "Selects the zone offset from UTC for the OFFSET row.",
+          "match": [
+            "M752G 100 OFFSET: UTC plus"
+          ]
+        }
+      ],
+      "tasks": [
+        {
+          "title": "check the house timecode",
+          "steps": [
+            "Look that the NTP lamp is lit.",
+            "Look that the lamp of RUN is lit in the UTC row.",
+            "Go to the M752R reader and pick wbs-ltc-100-utc at RECEIVER.",
+            "Look at its LOCK lamp."
+          ],
+          "result": "LOCK is lit, and the reader shows UTC."
+        },
+        {
+          "title": "add the local time at 100 frames",
+          "steps": [
+            "Push RUN in the COMPUTER TIME row.",
+            "Pick the flow wbs-ltc-100-computer at the reader."
+          ],
+          "result": "The reader shows local time in hundredths of a second."
+        }
+      ],
+      "faults": [
+        {
+          "sign": "RUN of the UTC row cannot be pushed.",
+          "cause": "The house timecode always runs.",
+          "remedy": "Leave it on."
+        },
+        {
+          "sign": "LISTEN shows a warning and no sound comes.",
+          "cause": "The first push only warns you.",
+          "remedy": "Turn the speaker down, then push LISTEN again within 6 s."
+        },
+        {
+          "sign": "A device outside does not read the code.",
+          "cause": "It does not know the rate of 100.",
+          "remedy": "Use a generator from 24 to 60 fps for that device."
+        }
+      ],
+      "notes": []
+    },
+    {
+      "model": "M752G",
+      "name": "Timecode Generator, SKOTEL",
+      "purpose": "The SKOTEL is a timecode generator that you set by hand with thumbwheels. Use it when the code must start at a time that you choose, for example 01:00:00:00 for a tape or a program.",
+      "works": "The other M752G modules follow the time of day. The SKOTEL starts from its thumbwheels and counts on from there. SET TIME puts the wheels into the counter, and RUN lets it count. The MODE knob sets the rate. The switch below can put the date and the zone into the user bits of the LTC (Linear Timecode) word. The Audio Tap sends the code as a flow. The bucket has two units, and each one has its own flow and settings.",
+      "controls": [
+        {
+          "name": "skotel badge",
+          "does": "Changes the colours of the face: the colours of the theme, or Skotel cream.",
+          "match": [
+            ".sk-logo"
+          ]
+        },
+        {
+          "name": "HOUR, MINUTE, SECOND and FRAME",
+          "does": "Show the time that the generator counts.",
+          "match": [
+            ".sk-seg"
+          ]
+        },
+        {
+          "name": "Thumbwheels",
+          "does": "Set the eight digits of the start time. Push the top half to go up or the bottom half to go down. You can also scroll or drag.",
+          "match": [
+            ".sk-wheel"
+          ]
+        },
+        {
+          "name": "SET TIME",
+          "does": "Starts the count from the thumbwheels.",
+          "match": [
+            "[data-sk=\"set\"]"
+          ]
+        },
+        {
+          "name": "RUN / HOLD",
+          "does": "RUN lets the time count, and HOLD stops it. It starts at HOLD.",
+          "match": [
+            "[data-sk=\"run\"]"
+          ]
+        },
+        {
+          "name": "TIME / DATE / ST309",
+          "does": "TIME sends the time only. DATE and ST309 also write the date and the zone in the user bits. It starts at TIME.",
+          "match": [
+            "[data-sk=\"show\"]"
+          ]
+        },
+        {
+          "name": "MODE",
+          "does": "Selects LINE (30 frames per second), DROP FRAME (29.97) or COLOR TIME (29.97 with the colour frame lamp). It starts at LINE.",
+          "match": [
+            "[data-sk=\"mode\"]"
+          ]
+        },
+        {
+          "name": "VL",
+          "does": "Is lit while the generator runs.",
+          "match": [
+            "[data-sk-lamp=\"vl\"]"
+          ]
+        },
+        {
+          "name": "CL",
+          "does": "Is lit in COLOR TIME.",
+          "match": [
+            "[data-sk-lamp=\"cl\"]"
+          ]
+        },
+        {
+          "name": "POWER",
+          "does": "Switches the unit on and off. It is on at the start.",
+          "match": [
+            "[data-sk=\"power\"]"
+          ]
+        }
+      ],
+      "tasks": [
+        {
+          "title": "start timecode at one hour",
+          "steps": [
+            "Set RUN / HOLD to HOLD.",
+            "Set the thumbwheels to 01 00 00 00.",
+            "Turn MODE to the rate that you need.",
+            "Push SET TIME.",
+            "Set RUN / HOLD to RUN when the program starts."
+          ],
+          "result": "VL is lit, and the count goes on from 01:00:00:00."
+        },
+        {
+          "title": "take the code into a recorder",
+          "steps": [
+            "Set RUN / HOLD to RUN.",
+            "Go to the module or device that feeds the recorder.",
+            "Pick the flow wbs-ltc-skotel, or wbs-ltc-skotel-2 for the second unit."
+          ],
+          "result": "The recorder shows the time of the SKOTEL."
+        },
+        {
+          "title": "send the date in the user bits",
+          "steps": [
+            "Set the three-way switch to DATE or to ST309.",
+            "Pick the flow at RECEIVER of the M752R reader.",
+            "Look at USER BITS."
+          ],
+          "result": "USER BITS of the reader change from zeros to the date and the zone."
+        }
+      ],
+      "faults": [
+        {
+          "sign": "The time stands still.",
+          "cause": "The switch is at HOLD.",
+          "remedy": "Set RUN / HOLD to RUN."
+        },
+        {
+          "sign": "The thumbwheels change, but the time does not.",
+          "cause": "The wheels wait for SET TIME.",
+          "remedy": "Push SET TIME."
+        },
+        {
+          "sign": "The face is dark.",
+          "cause": "POWER is off.",
+          "remedy": "Push POWER."
+        },
+        {
+          "sign": "The wheels show 25 hours, but the time starts at 23.",
+          "cause": "The generator limits hours to 23 and frames to the rate.",
+          "remedy": "Set a time that exists."
+        }
+      ],
+      "notes": [
+        "This browser keeps the settings of each unit."
+      ]
+    },
+    {
+      "model": "M752R",
+      "name": "Timecode Reader",
+      "purpose": "The M752R reads timecode from a flow or an audio input and shows all that is in it. Use it to see if a code is good, and to measure how far two codes are apart.",
+      "works": "You pick a source for each receiver, and the Audio Tap decodes its LTC (Linear Timecode). A green screen means that the receiver is locked. A red one means that no code comes. The lamps and screens show the parts of the word: its rate, its flags, its user bits and its 80 bits. The large module has two receivers and shows the difference between them. The smaller modules have one receiver only. RECEIVER starts at the house timecode wbs-ltc-100-utc.",
+      "controls": [
+        {
+          "name": "RECEIVER",
+          "does": "Selects the source: a timecode generator that runs, or an audio flow or input.",
+          "match": [
+            "M752R receiver 1",
+            "[data-ltc-rx]"
+          ]
+        },
+        {
+          "name": "TIMECODE",
+          "does": "Shows the time that the receiver reads. It is green when locked and red when not.",
+          "match": [
+            "[data-tcr-screen]",
+            ".ltc-split-hms"
+          ]
+        },
+        {
+          "name": "LOCK",
+          "does": "Is lit while the receiver got a word in the last quarter of a second.",
+          "match": [
+            "[data-tcr-lamp=\"lock\"]"
+          ]
+        },
+        {
+          "name": "DF",
+          "does": "Is lit when the code is drop frame.",
+          "match": [
+            "[data-tcr-lamp=\"drop\"]"
+          ]
+        },
+        {
+          "name": "CF",
+          "does": "Is lit when the colour frame flag is set.",
+          "match": [
+            "[data-tcr-lamp=\"colour\"]"
+          ]
+        },
+        {
+          "name": "PAR",
+          "does": "Is lit when the parity of the word is correct.",
+          "match": [
+            "[data-tcr-lamp=\"parity\"]"
+          ]
+        },
+        {
+          "name": "RECEIVER 2",
+          "does": "Selects the second source. Its screen and its LOCK lamp stand below it.",
+          "match": [
+            "M752R receiver 2"
+          ]
+        },
+        {
+          "name": "LOCK of receiver 2",
+          "does": "Is lit while the second receiver gets code.",
+          "match": [
+            "[data-tcr-lamp=\"lock2\"]"
+          ]
+        },
+        {
+          "name": "OFFSET 2 - 1",
+          "does": "Shows how far receiver 2 is from receiver 1, in frames and in ms. NO A or NO B means that this receiver has no code.",
+          "match": [
+            "[data-tcr=\"off\"]",
+            "[data-tcr=\"offms\"]"
+          ]
+        },
+        {
+          "name": "RATE",
+          "does": "Shows the frame rate of the code, or NO LTC.",
+          "match": [
+            "[data-tcr=\"rate\"]"
+          ]
+        },
+        {
+          "name": "USER BITS",
+          "does": "Shows the eight characters of user data in the code.",
+          "match": [
+            "[data-tcr=\"user\"]"
+          ]
+        },
+        {
+          "name": "BITS",
+          "does": "Shows the 80 bits of the last word. The last row is the sync word, in amber.",
+          "match": [
+            ".tcr-bits"
+          ]
+        },
+        {
+          "name": "POP OUT",
+          "does": "Opens a large timecode screen in its own window.",
+          "match": [
+            "[data-tcr-pop]"
+          ]
+        },
+        {
+          "name": "TCRC",
+          "does": "Opens a window that compares both codes and shows their levels.",
+          "match": [
+            "[data-tcr-pop=\"tcrc\"]"
+          ]
+        }
+      ],
+      "tasks": [
+        {
+          "title": "check a timecode feed",
+          "steps": [
+            "Pick the feed at RECEIVER.",
+            "Look at LOCK and PAR.",
+            "Read RATE and compare it with the rate that you expect.",
+            "Compare TIMECODE with a clock that is right."
+          ],
+          "result": "LOCK and PAR are lit, and the rate and the time are right."
+        },
+        {
+          "title": "measure the difference between two codes",
+          "steps": [
+            "Pick the reference at RECEIVER.",
+            "Pick the other code at RECEIVER 2.",
+            "Look that both LOCK lamps are lit.",
+            "Read OFFSET 2 - 1."
+          ],
+          "result": "The screens show the difference in frames and in ms."
+        },
+        {
+          "title": "put a large timecode screen on a monitor",
+          "steps": [
+            "Pick the source at RECEIVER.",
+            "Push POP OUT.",
+            "Move the new window to the monitor and make it full size."
+          ],
+          "result": "The monitor shows the timecode in large digits."
+        }
+      ],
+      "faults": [
+        {
+          "sign": "RATE shows NO LTC and the screen is red.",
+          "cause": "The source carries no timecode, or its generator is off.",
+          "remedy": "Pick another source, or push RUN on the generator."
+        },
+        {
+          "sign": "OFFSET 2 - 1 shows NO A or NO B.",
+          "cause": "One receiver has no code.",
+          "remedy": "Pick a source with code at that receiver."
+        },
+        {
+          "sign": "RATE shows OLD TAP.",
+          "cause": "The Audio Tap is too old for this reader.",
+          "remedy": "Install the present version of the Ward-Beck Audio Tap."
+        },
+        {
+          "sign": "The keys are dim and the screens say NO TAP.",
+          "cause": "The Audio Tap does not run on this computer.",
+          "remedy": "Start the Ward-Beck Audio Tap."
+        }
+      ],
+      "notes": [
+        "The modules with one receiver have no RECEIVER 2, OFFSET 2 - 1, POP OUT or TCRC.",
+        "Hold the model number for 0.6 s to see the level and the wave of the source in CIRCUIT."
+      ]
+    },
+    {
+      "model": "M752D",
+      "name": "Clock Distribution Driver",
+      "purpose": "The M752D sends timecode to clocks and checks that it comes back right on as many as 16 lines. Use it to find which line of a clock system has a fault.",
+      "works": "DRIVE sends LTC (Linear Timecode) of UTC at 30 frames per second with a signature in its user bits. Each clock line sends the code back. You patch these returns to the 16 lines, and the module compares each one with its own code. The signature tells if the return is the code of this driver, of the other driver or of a stranger. A fault shows after 3 s, and a line that is good again shows after 1 s. Studio clocks that take this drive fill free lines by themselves. There are two drivers, DRIVE 1 and DRIVE 2, and DRIVE 1 is on at the start.",
+      "controls": [
+        {
+          "name": "DRIVE",
+          "does": "Sends the timecode of this driver. Its lamp is lit while it sends.",
+          "match": [
+            ".cdd-drive"
+          ]
+        },
+        {
+          "name": "ALARM OFF",
+          "does": "Silences the alarm until all lines are good again.",
+          "match": [
+            ".cdd-alarm-off"
+          ]
+        },
+        {
+          "name": "PWR",
+          "does": "Is lit while the Audio Tap answers.",
+          "match": [
+            "PWR"
+          ]
+        },
+        {
+          "name": "Time screen",
+          "does": "Shows the timecode that the driver sends.",
+          "match": [
+            ".cdd-tc"
+          ]
+        },
+        {
+          "name": "FAILURE 1 to 16",
+          "does": "Show the state of each line: dark is no patch, green is good, red is a fault. A push picks the line for the screens below.",
+          "match": [
+            ".cdd-line"
+          ]
+        },
+        {
+          "name": "RETURN list",
+          "does": "Selects the source that comes back on the picked line.",
+          "match": [
+            "M752D drive 1 line 1 return",
+            ".cdd-rx"
+          ]
+        },
+        {
+          "name": "Verdict screen",
+          "does": "Says what the picked line has: OK, NO PATCH, NO SIGNL, NO LTC, FEEDBACK, DOUBLE, CROSS, FOREIGN, LATE or FROZEN.",
+          "match": [
+            ".cdd-say"
+          ]
+        },
+        {
+          "name": "Delay screen",
+          "does": "Shows how late the return comes, in ms.",
+          "match": [
+            ".cdd-ms"
+          ]
+        },
+        {
+          "name": "Alarm screen",
+          "does": "Shows the alarm when a line has a fault.",
+          "match": [
+            ".cdd-alarm"
+          ]
+        }
+      ],
+      "tasks": [
+        {
+          "title": "supervise a clock line",
+          "steps": [
+            "Push DRIVE until its lamp is lit.",
+            "Push the FAILURE key of a free line.",
+            "Pick the return of the clock in the RETURN list.",
+            "Wait 3 s and read the verdict screen."
+          ],
+          "result": "The key is green, and the verdict screen shows OK."
+        },
+        {
+          "title": "find a fault",
+          "steps": [
+            "Look for a red FAILURE key and push it.",
+            "Read the verdict screen.",
+            "Push ALARM OFF while you work.",
+            "Repair the cable or the source of that line.",
+            "Wait until the key is green."
+          ],
+          "result": "All patched lines are green, and the alarm is ready again."
+        }
+      ],
+      "faults": [
+        {
+          "sign": "The verdict is NO SIGNL.",
+          "cause": "The return is below −60 dBFS.",
+          "remedy": "Check the cable and the level of the return."
+        },
+        {
+          "sign": "The verdict is NO LTC.",
+          "cause": "The return has sound, but no timecode.",
+          "remedy": "Pick the correct source in the RETURN list."
+        },
+        {
+          "sign": "The verdict is CROSS or FOREIGN.",
+          "cause": "The line carries the code of the other driver or of another generator.",
+          "remedy": "Patch the line to the drive that it belongs to."
+        },
+        {
+          "sign": "The verdict is LATE.",
+          "cause": "The code comes back more than 0.5 s late.",
+          "remedy": "Look for a device with a long delay in the line."
+        }
+      ],
+      "notes": []
+    },
+    {
+      "model": "M752S",
+      "name": "NRC Time Signal",
+      "purpose": "The M752S makes a time signal like the one of the NRC (National Research Council Canada). Use it to give a studio or a program an exact mark on the hour or on the minute.",
+      "works": "The signal has ten short pips of 785 Hz at seconds 40 to 49, then 10 s of silence. A tone of 880 Hz for 1 s starts exactly on the mark. The module makes the signal from the clock of this computer. It does not receive it from the NRC. The Audio Tap sends it as the flow wbs-ltc-nrc, and this page can play it on the sound card too.",
+      "controls": [
+        {
+          "name": "TO THE MARK",
+          "does": "Counts down the minutes and seconds to the next mark.",
+          "match": [
+            "[data-nrc-count]"
+          ]
+        },
+        {
+          "name": "Signal lamp",
+          "does": "Is lit with each pip and with the tone.",
+          "match": [
+            ".nrc-lamp"
+          ]
+        },
+        {
+          "name": "ON",
+          "does": "Switches the flow on and off. It is on at the start and needs the Audio Tap.",
+          "match": [
+            "[data-nrc-on]"
+          ]
+        },
+        {
+          "name": "HOUR",
+          "does": "Puts the mark on each hour. This is the start position.",
+          "match": [
+            "[data-nrc-mark=\"hour\"]"
+          ]
+        },
+        {
+          "name": "MINUTE",
+          "does": "Puts the mark on each minute.",
+          "match": [
+            "[data-nrc-mark=\"minute\"]"
+          ]
+        },
+        {
+          "name": "SOUND CARD",
+          "does": "Plays the signal on this computer. It is on at the start.",
+          "match": [
+            "[data-nrc-mute]"
+          ]
+        }
+      ],
+      "tasks": [
+        {
+          "title": "put the hourly signal on air",
+          "steps": [
+            "Look that this computer follows a time server.",
+            "Push HOUR.",
+            "Push ON until its lamp is lit.",
+            "Pick the flow wbs-ltc-nrc at a channel of the console.",
+            "Open the channel before second 40 of the last minute."
+          ],
+          "result": "The pips come, then silence, and the tone starts on the hour."
+        },
+        {
+          "title": "hear the signal now",
+          "steps": [
+            "Push MINUTE.",
+            "Push SOUND CARD until its lamp is lit.",
+            "Wait until TO THE MARK shows 00:20."
+          ],
+          "result": "You hear the ten pips, and the long tone at 00:00."
+        }
+      ],
+      "faults": [
+        {
+          "sign": "No sound comes from the sound card.",
+          "cause": "A browser plays no sound before the first click on the page.",
+          "remedy": "Click the page one time and look that SOUND CARD is lit."
+        },
+        {
+          "sign": "The mark is early or late.",
+          "cause": "The clock of this computer is wrong.",
+          "remedy": "Set this computer to follow a time server."
+        },
+        {
+          "sign": "ON does nothing.",
+          "cause": "The Audio Tap does not run.",
+          "remedy": "Start the Ward-Beck Audio Tap."
+        }
+      ],
+      "notes": []
+    },
+    {
+      "model": "M752A",
+      "name": "NRC Announcer",
+      "purpose": "The M752A says a sentence before the time signal of the M752S. Use it to tell the listener what the next tone means.",
+      "works": "You write the words, and the voice of the browser speaks them on the sound card of this computer. The voice starts at second 32 of the minute before the mark, just before the pips. The announcer follows HOUR and MINUTE of the M752S. When SOUND CARD of the M752S is off, the announcer is silent too. The voice is not in the flow wbs-ltc-nrc, so a receiver on the network does not hear it.",
+      "controls": [
+        {
+          "name": "ANNOUNCEMENT",
+          "does": "Holds the words that the voice says.",
+          "match": [
+            "[data-nrc-words]"
+          ]
+        },
+        {
+          "name": "VOICE",
+          "does": "Lets the voice speak before each mark. It is on at the start.",
+          "match": [
+            "[data-nrc-voice]"
+          ]
+        },
+        {
+          "name": "SAY",
+          "does": "Speaks the words now, as a test.",
+          "match": [
+            "[data-nrc-say]"
+          ]
+        }
+      ],
+      "tasks": [
+        {
+          "title": "write your own announcement",
+          "steps": [
+            "Click the ANNOUNCEMENT box and write the words.",
+            "Push SAY and listen.",
+            "Make the words shorter if they last more than 8 s.",
+            "Push VOICE until its lamp is lit."
+          ],
+          "result": "The voice says your words before the pips of the next mark."
+        }
+      ],
+      "faults": [
+        {
+          "sign": "The voice does not speak.",
+          "cause": "SOUND CARD of the M752S is off, or VOICE is off.",
+          "remedy": "Push both keys until their lamps are lit."
+        },
+        {
+          "sign": "The voice covers the first pips.",
+          "cause": "The words are too long.",
+          "remedy": "Write a shorter sentence."
+        },
+        {
+          "sign": "A receiver of the flow hears the pips but no voice.",
+          "cause": "The voice plays on the sound card only.",
+          "remedy": "Take the sound from the output of this computer."
+        }
+      ],
+      "notes": []
+    }
+  ]
+}
