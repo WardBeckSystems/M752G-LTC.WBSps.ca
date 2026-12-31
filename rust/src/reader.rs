@@ -33,7 +33,7 @@ use wbs_rackio::{lock, Reader};
 const SCOPE: usize = 480;
 
 /// The state of one reader. Why: the thread writes it, and the API (Application Programming Interface) reads it.
-#[derive(Default)]
+#[derive(Clone, Default)]
 struct State {
     source: String,
     channel: usize,
@@ -206,7 +206,8 @@ fn label_time(timecode: Tc, highest_frame: u32, drop: bool) -> (f64, f64) {
 
 /// Gives the state of `reader_index` for GET /api/ltc ("reader", "reader2"). Why: the M752R face shows it.
 pub fn status(reader_index: usize) -> Value {
-    let state = lock(state(reader_index));
+    // The reader thread waits for this lock: it is held for the copy only.
+    let state = lock(state(reader_index)).clone();
     let fresh = state.recent.last().is_some_and(|(heard_at, _)| heard_at.elapsed() < Duration::from_millis(250));
     let highest_frame = state.recent.iter().map(|(_, frame)| *frame).max().unwrap_or(0);
     let last_word = state.last.as_ref();
@@ -237,7 +238,8 @@ pub fn status(reader_index: usize) -> Value {
 ///
 /// Why: the devices list shows each reader and its source.
 pub fn device(reader_index: usize) -> wbs_plugin::Device {
-    let state = lock(state(reader_index));
+    // The reader thread waits for this lock: it is held for the copy only.
+    let state = lock(state(reader_index)).clone();
     let locked = state.recent.last().is_some_and(|(heard_at, _)| heard_at.elapsed() < Duration::from_millis(250));
     wbs_plugin::Device {
         id: format!("tc-r{}", reader_index + 1),
