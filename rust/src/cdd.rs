@@ -117,7 +117,7 @@ pub fn judge_word(drive: usize, user: &str, delay_seconds: f64, frozen: bool) ->
 }
 
 /// One return line. Why: the reader thread writes it, the API reads it.
-#[derive(Default)]
+#[derive(Clone, Default)]
 struct Line {
     source: String,
     channel: usize,
@@ -138,6 +138,7 @@ struct Line {
 }
 
 /// One drive with its lines. Why: one lock for a drive.
+#[derive(Clone)]
 struct Drive {
     on: bool,
     alarm_off: bool,
@@ -380,7 +381,8 @@ pub fn status() -> Value {
         .iter()
         .enumerate()
         .map(|(drive_index, drive_lock)| {
-            let drive = lock(drive_lock);
+            // The thread of the drive waits for this lock: it is held for the copy only.
+            let drive = lock(drive_lock).clone();
             let fault_count = faults(&drive);
             json!({
                 "n": drive_index + 1, "flow_id": drive_flow(drive_index), "label": format!("LTC DRIVE {}", drive_index + 1), "on": drive.on,
@@ -423,7 +425,8 @@ pub fn devices() -> Vec<wbs_plugin::Device> {
         .iter()
         .enumerate()
         .map(|(drive_index, drive_lock)| {
-            let drive = lock(drive_lock);
+            // The thread of the drive waits for this lock: it is held for the copy only.
+            let drive = lock(drive_lock).clone();
             wbs_plugin::Device {
                 id: format!("cdd-{}", drive_index + 1),
                 label: format!("M752D DRIVE {}", drive_index + 1),
