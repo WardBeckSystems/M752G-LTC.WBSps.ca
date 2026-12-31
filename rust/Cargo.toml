@@ -1,7 +1,7 @@
 [package]
 name = "wbs-ltc"
 description = "The LTC generators (the XTM's SCIENCE ▸ LTC rack): SMPTE ST 12-1 timecode as mono MXL flows, UTC / computer / offset"
-version = "26.12.22"
+version = "26.12.30"
 edition = "2021"
 license = "Apache-2.0"
 publish = false
