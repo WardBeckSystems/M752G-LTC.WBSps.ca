@@ -46,52 +46,90 @@
       "resources": [
         "ResourceList",
         "DeviceInfo",
-        "State",
+        "X-State",
+        "X-ParameterList",
+        "X-Blocks",
         "X-Blocks"
       ],
       "parameters": [
         {
+          "path": "inputs/ltc/tc-rN-read-N/source",
+          "group": "input",
+          "kind": "text"
+        },
+        {
+          "path": "inputs/ltc/tc-rN-read-N/state",
+          "group": "input",
+          "kind": "enum",
+          "options": [
+            "null",
+            "connected",
+            "silent",
+            "active"
+          ]
+        },
+        {
+          "path": "inputs/ltc/tc-rN-read-N/level_db",
+          "group": "input",
+          "kind": "number",
+          "min": -120.0,
+          "max": 24.0,
+          "step": 1.0,
+          "unit": "dB"
+        },
+        {
           "path": "ltc/N/computer/active",
+          "group": "parameter",
           "kind": "bool"
         },
         {
           "path": "ltc/N/offset/active",
+          "group": "parameter",
           "kind": "bool"
         },
         {
           "path": "ltc/N/tai/active",
+          "group": "parameter",
           "kind": "bool"
         },
         {
           "path": "ltc/N/utc/active",
+          "group": "parameter",
           "kind": "bool"
         },
         {
           "path": "ltc/29df/computer/active",
+          "group": "parameter",
           "kind": "bool"
         },
         {
           "path": "ltc/29df/offset/active",
+          "group": "parameter",
           "kind": "bool"
         },
         {
           "path": "ltc/29df/utc/active",
+          "group": "parameter",
           "kind": "bool"
         },
         {
           "path": "ltc/59df/computer/active",
+          "group": "parameter",
           "kind": "bool"
         },
         {
           "path": "ltc/59df/offset/active",
+          "group": "parameter",
           "kind": "bool"
         },
         {
           "path": "ltc/59df/utc/active",
+          "group": "parameter",
           "kind": "bool"
         },
         {
           "path": "ltc/subcarrier/level",
+          "group": "parameter",
           "kind": "number",
           "min": -80.0,
           "max": 0.0,
@@ -100,6 +138,7 @@
         },
         {
           "path": "ltc/subcarrier/on",
+          "group": "parameter",
           "kind": "bool"
         }
       ],
