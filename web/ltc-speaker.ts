@@ -14,8 +14,9 @@
  *   above 30 frames per second
  *                 Frame groups as the Tap has them: at 59.94 / 60 the frame pair, with bit 27 the second frame of the
  *                 pair. At 100 the frame quad, with the frame in the quad in bits 27 and 43.
- *   biphase mark  A transition at each bit cell, and for a 1 a second one half way. Each sample is the mean of four
- *                 sub samples.
+ *   biphase mark  A transition at each bit cell, and for a 1 a second one half way. Each sample is the mean of the
+ *                 square wave over 50 microseconds around its instant (16 sub samples): a ramp with the rise time of
+ *                 ST 12-1, 40 ± 10 microseconds from 10 % to 90 %.
  *
  * Each sample is a function of its time of day. The audio clock is lined up with the wall clock of this computer one
  * time, at the start, through getOutputTimestamp. Thus it reads the same time as the screens and the generator of
@@ -100,11 +101,12 @@ class WbsLtcOut extends AudioWorkletProcessor {
     }
     for (let sampleIndex = 0; sampleIndex < sampleCount; sampleIndex++) {
       let sum = 0;
-      for (let subSample = 0; subSample < 4; subSample++) {
-        const time = firstTime + (sampleIndex + subSample / 4) * sampleTime;
+      for (let subSample = 0; subSample < 16; subSample++) {
+        // 50 microseconds around the instant of the sample: the rise time of ST 12-1.
+        const time = firstTime + sampleIndex * sampleTime + ((subSample + 0.5) / 16 - 0.5) * 0.00005;
         sum += this.at(((time % 86400) + 86400) % 86400);
       }
-      const value = sum / 4;
+      const value = sum / 16;
       for (const channel of output) channel[sampleIndex] = value;
     }
     return true;

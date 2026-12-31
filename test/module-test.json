@@ -4,6 +4,7 @@
     {"view": "tcreaders", "minModules": 5, "models": ["M752R"], "selectors": {".tcr-mod": 5, ".tcr-mod[data-tcr-single]": 4}, "goldenText": false}
   ],
   "rust": {"crates": ["wbs-ltc"]},
+  "checks": ["node --test SUB MODULE - LTC.WBSps.ca/test/*.test.mjs"],
   "api": [
     {"path": "/api/ltc", "keys": ["running", "rates", "reader", "offsets"]}
   ]

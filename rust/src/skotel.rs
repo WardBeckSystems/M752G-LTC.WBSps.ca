@@ -26,7 +26,7 @@
 use serde_json::{json, Map, Value};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
-use wbs_generators::ltc::{Ltc, UserBits, DAY_S, RATES};
+use wbs_generators::ltc::{Ltc, Rate, UserBits, DAY_S, RATES};
 use wbs_mxl::{engine, MxlFlow};
 
 use crate::{SAMPLE_RATE, SAMPLES_PER_SECOND};
@@ -81,10 +81,28 @@ fn civil(days: i64) -> (u32, u32, u32) {
 
 /// Gives the sample of the day of the counter at TAI sample `tai_sample`. When it runs: from + (`tai_sample` − at). When held: the held
 /// frame again and again. Why: the writer and the status both need it.
-fn day_at(state: &UnitState, tai_sample: u64, frame_length: u64) -> u64 {
+fn day_at(state: &UnitState, tai_sample: u64, rate: Rate) -> u64 {
     let day = DAY_S * SAMPLES_PER_SECOND;
     let elapsed = tai_sample.saturating_sub(state.at);
-    if state.run { (state.from + elapsed) % day } else { (state.from - state.from % frame_length.max(1)) + elapsed % frame_length.max(1) }
+    if state.run {
+        return (state.from + elapsed) % day;
+    }
+    // The held frame starts at its first whole sample: at 29.97 a frame is 1601.6 samples, so frames do not start at
+    // multiples of a whole number of samples.
+    let samples_of_frames = SAMPLES_PER_SECOND * rate.den;
+    let frame = state.from * rate.num / samples_of_frames;
+    (frame * samples_of_frames).div_ceil(rate.num) + elapsed % frame_length_of(rate)
+}
+
+/// Gives the whole samples of one frame at `rate`. Why: the held frame and the chunks of the writer repeat on it.
+fn frame_length_of(rate: Rate) -> u64 {
+    (SAMPLES_PER_SECOND * rate.den / rate.num).max(1)
+}
+
+/// Gives the sample of the day of `seconds` after midnight: the first whole sample at or after it (less a small part for
+/// floating point). Why: the face sends the start of a frame; the sample before it is in the frame before.
+fn sample_of(seconds: f64) -> u64 {
+    (seconds.rem_euclid(DAY_S as f64) * SAMPLES_PER_SECOND as f64 - 1e-3).ceil().max(0.0) as u64 % (DAY_S * SAMPLES_PER_SECOND)
 }
 
 /// Changes POWER, RUN, the mode, the switch, the zone or the start time of the TCG-80.
@@ -111,7 +129,7 @@ pub fn post(unit: usize, request: &Map<String, Value>) -> Result<(), String> {
     }
     if let Some(value) = request.get("from_s") {
         let seconds = value.as_f64().ok_or("from_s: seconds after midnight")?;
-        state.from = ((seconds.rem_euclid(DAY_S as f64)) * SAMPLES_PER_SECOND as f64) as u64;
+        state.from = sample_of(seconds);
         state.at = crate::now_sample();
     }
     Ok(())
@@ -121,8 +139,7 @@ pub fn post(unit: usize, request: &Map<String, Value>) -> Result<(), String> {
 pub fn status(unit: usize) -> Value {
     let state = unit_state(unit).lock().unwrap_or_else(|poisoned| poisoned.into_inner()).clone();
     let rate = RATES[rate_index_of(&state.mode)];
-    let frame_length = SAMPLES_PER_SECOND * rate.den / rate.num;
-    let tc = Ltc::new(rate, SAMPLE_RATE).label_at(day_at(&state, crate::now_sample(), frame_length)).to_string();
+    let tc = Ltc::new(rate, SAMPLE_RATE).label_at(day_at(&state, crate::now_sample(), rate)).to_string();
     json!({"flow_id": FLOWS[unit], "label": LABELS[unit], "active": state.power, "run": state.run, "mode": state.mode, "show": state.show, "user": user_bits(&state).hex(), "tc": tc})
 }
 
@@ -179,15 +196,15 @@ fn run(unit: usize) {
         if now - cursor > SAMPLES_PER_SECOND { cursor = now - SAMPLES_PER_SECOND / 100; }
         let rate_index = rate_index_of(&state.mode);
         let rate = RATES[rate_index];
-        let frame_length = SAMPLES_PER_SECOND * rate.den / rate.num;
+        let frame_length = frame_length_of(rate);
         encoders[rate_index].set_user(user_bits(&state));
         let mut sample = cursor;
         while sample < now {
             let sample_count = ((now - sample).min(SAMPLES_PER_SECOND / 10)) as usize;
             // Held: at most one frame at a time, so that each chunk starts again on the held frame.
-            let sample_count = if state.run { sample_count } else { sample_count.min((frame_length - (sample.saturating_sub(state.at)) % frame_length.max(1)) as usize).max(1) };
+            let sample_count = if state.run { sample_count } else { sample_count.min((frame_length - (sample.saturating_sub(state.at)) % frame_length) as usize).max(1) };
             let out = &mut block[..sample_count];
-            encoders[rate_index].fill(day_at(&state, sample, frame_length), out);
+            encoders[rate_index].fill(day_at(&state, sample, rate), out);
             wbs_mxl::write_planar_at(flow_handle, sample, &[out.to_vec()]);
             sample += sample_count as u64;
         }
@@ -202,10 +219,24 @@ mod tests {
     #[test]
     fn runs_and_holds() {
         let running = UnitState { power: true, run: true, mode: "line".into(), show: "time".into(), zone_minutes: 0, from: 3600 * SAMPLES_PER_SECOND, at: 1000 };
-        assert_eq!(day_at(&running, 1000 + SAMPLES_PER_SECOND, 1600), 3601 * SAMPLES_PER_SECOND, "a second on");
+        assert_eq!(day_at(&running, 1000 + SAMPLES_PER_SECOND, RATES[3]), 3601 * SAMPLES_PER_SECOND, "a second on");
         let held = UnitState { run: false, ..running };
-        assert_eq!(day_at(&held, 1000 + SAMPLES_PER_SECOND, 1600), 3600 * SAMPLES_PER_SECOND, "held: the same frame (a whole number of frames later)");
-        assert_eq!(day_at(&held, 1000 + SAMPLES_PER_SECOND + 5, 1600), 3600 * SAMPLES_PER_SECOND + 5);
+        assert_eq!(day_at(&held, 1000 + SAMPLES_PER_SECOND, RATES[3]), 3600 * SAMPLES_PER_SECOND, "held: the same frame (a whole number of frames later)");
+        assert_eq!(day_at(&held, 1000 + SAMPLES_PER_SECOND + 5, RATES[3]), 3600 * SAMPLES_PER_SECOND + 5);
+    }
+    /// At 29.97 the face holds a frame at its start in seconds: the flow repeats that one frame, and names it.
+    #[test]
+    fn holds_one_frame_at_drop_frame() {
+        let rate = RATES[rate_index_of("drop")];
+        for frame in [1u64, 1_800, 99_999, 100_000, 107_892, 2_589_407] {
+            let from = sample_of(frame as f64 * 1001.0 / 30000.0);
+            let held = UnitState { power: true, run: false, mode: "drop".into(), show: "time".into(), zone_minutes: 0, from, at: 0 };
+            let want = wbs_generators::ltc::label(&rate, frame);
+            let generator = Ltc::new(rate, SAMPLE_RATE);
+            for sample in 0..3 * SAMPLES_PER_SECOND / 10 {
+                assert_eq!(generator.label_at(day_at(&held, sample, rate)), want, "frame {frame}, sample {sample}");
+            }
+        }
     }
     #[test]
     fn civil_dates() {

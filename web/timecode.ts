@@ -46,7 +46,9 @@ export const tcText = (tc: string, fps: number, drop: boolean): string => tc.rep
  */
 export function label(rate: Rate, daySeconds: number): string {
   const fps = Math.ceil(rate.num / rate.den);
-  let frameCount = Math.floor((daySeconds * rate.num) / rate.den);
+  // The small addition keeps an instant made from a frame (daySecondsOf) inside that frame: floating point else gives
+  // the frame before it.
+  let frameCount = Math.floor((daySeconds * rate.num) / rate.den + 1e-6);
   if (rate.drop) {
     const droppedPerMinute = fps / 15, framesPerTenMinutes = fps * 600 - 9 * droppedPerMinute, framesPerMinute = fps * 60 - droppedPerMinute;
     const tens = Math.floor(frameCount / framesPerTenMinutes), remainder = frameCount % framesPerTenMinutes;

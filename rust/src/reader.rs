@@ -26,7 +26,7 @@
 use serde_json::{json, Map, Value};
 use std::sync::{Mutex, OnceLock};
 use std::time::Duration;
-use wbs_generators::ltc::{rate_of, Decoder, Word};
+use wbs_generators::ltc::{rate_of, Decoder, Tc, Word};
 use wbs_rackio::{lock, Reader};
 
 /// The samples of raw PCM (Pulse-Code Modulation) in the status: 10 milliseconds at 48 kilohertz (20 … 80 bit cells). Why: the AUDIO scope of M752R shows them.
@@ -176,16 +176,32 @@ fn run(reader_index: usize) {
             // The last sample of the word was written (fed − at) samples before the newest sample, which was read now.
             let ago = Duration::from_secs_f64(fed.saturating_sub(newest.at) as f64 / sample_rate);
             let highest_frame = state.recent.iter().map(|(_, frame)| *frame).max().unwrap_or(0);
-            let nominal_rate = f64::from(highest_frame + 1).max(24.0);
-            let label_seconds = f64::from(newest.tc.h * 3600 + newest.tc.m * 60 + newest.tc.s) + f64::from(newest.tc.f) / nominal_rate;
+            let (label_seconds, frames_per_second) = label_time(newest.tc, highest_frame, newest.drop);
             // The reader reads the word at its end. Its label is for its start, one frame earlier.
-            state.at = Some((now.checked_sub(ago).unwrap_or(now), label_seconds + 1.0 / nominal_rate, nominal_rate));
+            state.at = Some((now.checked_sub(ago).unwrap_or(now), label_seconds + 1.0 / frames_per_second, frames_per_second));
             state.last = Some(newest);
         } else if state.recent.is_empty() {
             state.last = None; // Nothing for 1.5 seconds: not locked.
             state.at = None;
         }
     }
+}
+
+/// Gives the time of a label, in seconds after midnight, and the frames each second, from the highest frame heard and
+/// the drop-frame flag. A drop-frame label is counted back to its real frame at 29.97 / 59.94.
+///
+/// Why: the compare subtracts two labels. Drop-frame labels jump at most minutes, so their digits are not a time.
+fn label_time(timecode: Tc, highest_frame: u32, drop: bool) -> (f64, f64) {
+    let whole_seconds = u64::from(timecode.h * 3600 + timecode.m * 60 + timecode.s);
+    if !drop {
+        let nominal_rate = f64::from(highest_frame + 1).max(24.0);
+        return (whole_seconds as f64 + f64::from(timecode.f) / nominal_rate, nominal_rate);
+    }
+    let nominal_rate: u64 = if highest_frame >= 30 { 60 } else { 30 };
+    let total_minutes = u64::from(timecode.h * 60 + timecode.m);
+    let dropped = nominal_rate / 15 * (total_minutes - total_minutes / 10);
+    let frames_per_second = nominal_rate as f64 * 1000.0 / 1001.0;
+    ((whole_seconds * nominal_rate + u64::from(timecode.f)).saturating_sub(dropped) as f64 / frames_per_second, frames_per_second)
 }
 
 /// Gives the state of `reader_index` for GET /api/ltc ("reader", "reader2"). Why: the M752R face shows it.
@@ -291,4 +307,20 @@ pub fn compare() -> Value {
         "offset_frames": (difference * fps * 100.0).round() / 100.0,
         "fps": fps,
     })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// One frame apart stays one frame apart, also across a minute whose drop-frame labels are left out.
+    #[test]
+    fn drop_frame_labels_compare_as_frames() {
+        for (earlier, later) in [((0, 0, 59, 29), (0, 1, 0, 2)), ((0, 9, 59, 29), (0, 10, 0, 0)), ((1, 0, 0, 0), (1, 0, 0, 1))] {
+            let time = |(hours, minutes, seconds, frames): (u32, u32, u32, u32)| label_time(Tc { h: hours, m: minutes, s: seconds, f: frames }, 29, true);
+            let (difference, frames_per_second) = (time(later).0 - time(earlier).0, time(later).1);
+            assert!((difference * frames_per_second - 1.0).abs() < 1e-6, "{earlier:?} {later:?}: {} frames", difference * frames_per_second);
+        }
+        assert_eq!(label_time(Tc { h: 0, m: 0, s: 1, f: 5 }, 24, false), (1.2, 25.0));
+    }
 }

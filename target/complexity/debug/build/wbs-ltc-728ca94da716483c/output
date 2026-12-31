@@ -1,0 +1,2 @@
+cargo:rerun-if-changed=/tmp/claude-1000/s/713423909503/scratchpad/ltc/work/LTC/rust/src
+cargo:rerun-if-changed=/tmp/claude-1000/s/713423909503/scratchpad/ltc/work/LTC/rust/src/plugin.rs
