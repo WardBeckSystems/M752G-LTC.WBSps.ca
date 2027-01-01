@@ -27,6 +27,7 @@
  */
 
 import { racks } from '../../src/audio/engine/racks';
+import { heldOption } from '../../src/modules/flow-options';
 import type { Extra } from '../../src/modules/board-parts';
 import { setDotName } from '../../src/views/xtm/lib/dot-name';
 import { ltc, tcText, tcSplitHtml, paintTcSplit, RATES, label, daySecondsOf, readerOf, compareText, type Rate } from './ltc';
@@ -52,7 +53,8 @@ export function pick(readerIndex = 0): string {
   const option = (id: string, label: string) => `<option value="${escapeMarkup(id)}"${id === current ? ' selected' : ''}>${escapeMarkup(label)}</option>`;
   const ltcs = flows.filter((flow) => started.has(flow.id)).map((flow) => option(flow.id, flow.label)).join('');
   const rest = flows.filter((flow) => !flow.id.startsWith('wbs-ltc-')).map((flow) => option(flow.id, `${flow.label} (${flow.channels})`)).join('');
-  const lost = current && !flows.some((flow) => flow.id === current) ? option(current, reader?.label || current) : '';
+  // a source that is not in the list stays picked: its name and GONE, never its id (src/modules/flow-options.ts, XTM (Ward-Beck XTM console) issue 444)
+  const lost = heldOption('ltc-reader', current, reader?.label, 16, 1).option;
   // A Tap from before TC-R answers /api/ltc without a reader. It cannot receive (install the new Tap).
   const old = ltc.online && !reader;
   const off = !ltc.online ? ' disabled title="Start the Ward-Beck Audio Tap: it reads the timecode"' : old ? ' disabled title="This Ward-Beck Audio Tap has no M752R: install the new one (linux/install.sh)"' : '';

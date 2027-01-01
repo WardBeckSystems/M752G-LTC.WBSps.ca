@@ -27,6 +27,7 @@
 import { ltc } from './ltc';
 import { tapBase } from '../../src/core/tap-base';
 import { racks } from '../../src/audio/engine/racks';
+import { heldOption } from '../../src/modules/flow-options';
 import { setDotName, setDotAlarm, clearDotAlarm } from '../../src/views/xtm/lib/dot-name';
 import { escapeMarkup } from '../../src/core/escape-markup';
 
@@ -62,7 +63,8 @@ function returnPick(driveIndex: number, drive: CddDrive | undefined): string {
   const line = drive?.lines[picked[driveIndex]], current = line?.source ?? '';
   const option = (id: string, label: string) => `<option value="${escapeMarkup(id)}"${id === current ? ' selected' : ''}>${escapeMarkup(label)}</option>`;
   const flows = racks.flows;
-  const lost = current && !flows.some((flow) => flow.id === current) ? option(current, line?.label || current) : '';
+  // a source that is not in the list stays picked: its name and GONE, never its id (src/modules/flow-options.ts, XTM (Ward-Beck XTM console) issue 444)
+  const lost = heldOption('ltc-drive-return', current, line?.label, 16, 1).option;
   const dis = !ltc.online ? ' disabled title="Start the Ward-Beck Audio Tap: it reads the returns"' : !drive ? ' disabled title="This Ward-Beck Audio Tap has no M752D: install the new one"' : '';
   return `<select class="cdd-rx" data-cdd-rx="${driveIndex}" aria-label="M752D drive ${driveIndex + 1} line ${picked[driveIndex] + 1} return"${dis}>
     <option value="">${!ltc.online ? 'no TAP' : '— no patch —'}</option>${lost}${flows.map((flow) => option(flow.id, `${flow.label} (${flow.channels})`)).join('')}</select>`;
